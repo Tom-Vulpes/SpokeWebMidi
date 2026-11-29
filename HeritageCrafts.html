@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Artes Evanescentes — the vanishing crafts, for SPOKE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1b130c; --paper:#e9ddc1; --red:#9a2a17; --ochre:#8a5a14; }
+  html,body { margin:0; height:100%; background:#d9c9a5; overflow:hidden; color:var(--ink); }
+  canvas#c { display:block; width:100vw; height:100vh; touch-action:none; cursor:crosshair; }
+  #intro { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:9;
+    background:radial-gradient(ellipse at center, rgba(233,221,193,.93) 0%, rgba(200,180,140,.97) 100%); transition:opacity 1.6s ease; }
+  #intro.gone { opacity:0; pointer-events:none; }
+  .card { text-align:center; max-width:600px; padding:38px 36px; margin:16px;
+    border:3px double var(--ink); outline:1px solid var(--ink); outline-offset:6px; background:rgba(233,221,193,.6); }
+  .card h1 { font-family:'UnifrakturMaguntia',serif; font-weight:normal; font-size:clamp(40px,8vw,76px); margin:0 0 4px; line-height:1; }
+  .card .sub { font-family:'EB Garamond',Georgia,serif; font-variant-caps:all-small-caps; letter-spacing:.14em; font-size:18px; margin-bottom:20px; }
+  .card p { font-family:'EB Garamond',Georgia,serif; font-size:19px; line-height:1.55; margin:0 0 12px; }
+  .card p i { color:var(--red); }
+  #enter { margin-top:12px; font-family:'UnifrakturMaguntia',serif; font-size:30px; color:var(--paper); background:var(--red);
+    border:none; width:120px; height:120px; border-radius:50%; cursor:pointer; transition:transform .2s;
+    box-shadow:0 0 0 4px var(--paper), 0 0 0 6px var(--red), 2px 4px 10px rgba(0,0,0,.35); }
+  #enter:hover { transform:scale(1.06) rotate(-4deg); }
+
+  /* the broadside panel */
+  #panel { position:fixed; z-index:4; right:44px; top:76px; bottom:44px; width:min(37vw,540px);
+    overflow-y:auto; padding:22px 26px 18px; box-sizing:border-box; scrollbar-width:thin;
+    background:rgba(242,234,214,.95); border:3px double var(--ink); outline:1px solid var(--ink); outline-offset:4px;
+    font-family:'EB Garamond',Georgia,serif; }
+  #panel .folio { font-family:'EB Garamond',Georgia,serif; font-variant-caps:all-small-caps; letter-spacing:.1em; font-size:16px; display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--ink); padding-bottom:6px; }
+  #panel .folio b { color:var(--red); font-weight:normal; }
+  #head { display:flex; gap:18px; align-items:center; margin:14px 0 8px; }
+  #emb { width:128px; height:128px; flex:none; }
+  #name { font-family:'EB Garamond',Georgia,serif; font-weight:600; font-size:clamp(28px,2.5vw,38px); line-height:1.1; margin:0 0 10px; letter-spacing:-.005em; }
+  .stamp { display:inline-block; font-family:'EB Garamond',Georgia,serif; font-weight:600; font-variant-caps:all-small-caps; letter-spacing:.1em; font-size:17px; padding:3px 10px 2px;
+    border:2px solid currentColor; transform:rotate(-3deg); opacity:.9; }
+  .stamp.C { color:var(--red); } .stamp.E { color:var(--ochre); } .stamp.X { color:#4a3c30; border-style:dashed; }
+  .stamp.F { color:var(--ink); }
+  #desc { font-size:20px; line-height:1.55; margin:14px 0 12px; }
+  #desc::first-letter { font-weight:600; color:var(--red); font-size:2.5em; float:left; line-height:.85; margin:5px 6px 0 0; }
+  #verse { font-style:italic; font-size:18px; line-height:1.55; color:#24180e; margin:0 0 12px 18px; border-left:2px solid var(--red); padding-left:12px; min-height:3em; }
+  #verse .cite { display:block; font-style:normal; font-size:14.5px; margin-top:6px; color:#3a2a1c; }
+  #verse .cite a { color:var(--red); }
+  #verse .ctx { font-style:italic; opacity:.85; }
+  #verse .fam { display:block; font-style:normal; font-size:13.5px; opacity:.75; margin-top:4px; }
+  .card .epi { font-style:italic; font-size:16px; border-top:1px solid var(--ink); border-bottom:1px solid var(--ink); padding:8px 4px; margin:14px 0; }
+  .card .epi a { color:var(--red); font-style:normal; font-size:14px; }
+  #meta { font-size:16px; font-family:'EB Garamond',Georgia,serif; font-variant-caps:all-small-caps; letter-spacing:.06em; margin-bottom:12px; }
+  #meta a { color:var(--red); }
+  #index { columns:2; column-gap:22px; list-style:none; padding:10px 0 0; margin:0; border-top:1px solid var(--ink); font-size:17px; line-height:1.4; }
+  #index li { break-inside:avoid; cursor:pointer; padding:2px 0 2px 1.1em; text-indent:-1.1em; }
+  #index li:hover { color:var(--red); }
+  #index li.on { color:var(--red); text-decoration:underline; }
+  #index li.off { opacity:.5; }
+  #index .mk { display:inline-block; width:1.1em; font-size:12px; }
+  .mk.C { color:var(--red); } .mk.E { color:var(--ochre); } .mk.X { color:#4a3c30; }
+  #legend { font-size:15px; margin-top:12px; opacity:.85; }
+  #credit { font-size:14px; font-style:italic; opacity:.8; margin-top:10px; line-height:1.4; }
+  #credit a { color:inherit; }
+  #hud { position:fixed; left:34px; bottom:28px; z-index:3; font-family:'EB Garamond',Georgia,serif; font-size:15px; letter-spacing:.03em; opacity:.9; pointer-events:none; line-height:1.55; }
+  #hud .k { color:var(--red); }
+  .hide-ui #hud { display:none; }
+  .hide-ui #panel { display:none; }
+  @media (max-width:900px), (max-aspect-ratio:1/1) {
+    #panel { left:16px; right:16px; width:auto; top:54vh; bottom:16px; padding:14px 16px; }
+    #emb { width:84px; height:84px; }
+    #hud { display:none; }
+    #index { columns:1; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="intro">
+  <div class="card">
+    <h1>Artes Evanescentes</h1>
+    <div class="sub">· the vanishing crafts of these isles ·</div>
+    <p>Of the 285 crafts weighed for the <i>Red List of Endangered Crafts</i> (Heritage Crafts, 2025 edition), 165 are in danger, and 72 of those critically so. A handful are already gone.</p>
+    <p>Touch the nine <i>Materiae</i> on thy SPOKE to choose iron, wood, thread, straw, glass, hide, paper, instrument or sea; then touch the eighteen <i>Artes</i> to hear and read each craft.</p>
+    <p class="epi">“Have nothing in your houses that you do not know to be useful, or believe to be beautiful.”<br><a href="https://en.wikipedia.org/wiki/William_Morris" target="_blank" rel="noopener">William Morris, “The Beauty of Life” (1880)</a></p>
+    <p style="font-size:15px">No board? Click the wheel or the list, or use keys <i>1–9</i> and <i>Q–P, A–K</i>, or the arrow keys.</p>
+    <button id="enter">Enter</button>
+  </div>
+</div>
+
+<aside id="panel">
+  <div class="folio"><span id="famName">Materia</span><span id="folio"></span></div>
+  <div id="head"><canvas id="emb" width="256" height="256"></canvas>
+    <div><h2 id="name">Artes Evanescentes</h2><span id="stamp" class="stamp F">Liber Artium</span></div></div>
+  <p id="desc">Choose a materia from the upper arc of the wheel.</p>
+  <p id="verse"></p>
+  <div id="meta"></div>
+  <ol id="index"></ol>
+  <div id="legend"><span class="mk C">●</span> critically endangered &nbsp; <span class="mk E">●</span> endangered &nbsp; <span class="mk X">†</span> extinct in the UK</div>
+  <div id="credit">Craft names and risk categories from the Heritage Crafts <a href="https://heritagecrafts.org.uk/categories-of-risk/" target="_blank" rel="noopener">Red List of Endangered Crafts</a> (2025). The short descriptions are written for this piece. The quotations come from public-domain plays, poems, novels and essays (Chaucer to Hardy), each cited and linked; where no quotation about a particular craft was found, one speaks for its whole materia. Please visit Heritage Crafts for the full research, and to support the makers.</div>
+</aside>
+
+<div id="hud"></div>
+
+<script>
+'use strict';
+/* =========================================================================
+   ARTES EVANESCENTES — a navigable woodcut book of the UK's endangered
+   crafts, played from a SPOKE (27 capacitive pads, USB MIDI).
+   Pads 1–9 choose a materia (family), pads 10–27 the crafts within it.
+   ========================================================================= */
+
+const TAU=Math.PI*2, INK='#1b130c', PAPER='#e9ddc1', RED='#9a2a17', OCHRE='#8a5a14';
+let I=INK, P=PAPER;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rnd=(a=0,b=1)=>a+Math.random()*(b-a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const pick=a=>a[Math.floor(Math.random()*a.length)], cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ------------------------------------------------------------------ */
+/*  THE CRAFTS                                                         */
+/*  Names & status: Heritage Crafts Red List 2025.                     */
+/*  X = extinct in the UK, C = critically endangered, E = endangered   */
+/* ------------------------------------------------------------------ */
+const FAMILIES = [
+  { key:'fe', latin:'Ferrum',               eng:'Metal & the Forge',       emblem:'anvil',  voice:'anvil', base:62 },
+  { key:'li', latin:'Lignum',               eng:'Wood & the Bench',        emblem:'plane',  voice:'wood',  base:62 },
+  { key:'te', latin:'Textus',               eng:'Thread & the Loom',       emblem:'shuttle',voice:'lute',  base:50 },
+  { key:'vi', latin:'Vimen',                eng:'Willow, Straw & Rush',    emblem:'basket', voice:'straw', base:50 },
+  { key:'vt', latin:'Vitrum et Lapis',      eng:'Glass, Clay & Stone',     emblem:'vessel', voice:'glass', base:62 },
+  { key:'co', latin:'Corium et Vestis',     eng:'Hide, Horn & Dress',      emblem:'hide',   voice:'drum',  base:38 },
+  { key:'ch', latin:'Charta et Pigmentum',  eng:'Paper, Print & Paint',    emblem:'quill',  voice:'flute', base:62 },
+  { key:'ma', latin:'Musica et Machina',    eng:'Instruments of Music & Measure', emblem:'lute', voice:'viol', base:50 },
+  { key:'mr', latin:'Mare et Tectum',       eng:'Sea, Rope, Roof & Mill',  emblem:'ship',   voice:'hurdy', base:50 },
+];
+const RAW = `
+fe|X|Gold beating|Hammering gold between layers of skin and paper until it is thinner than a breath, for gilding.
+fe|C|Arrowsmithing|Hand-forging steel arrowheads, from the needle-pointed bodkin to the barbed broadhead.
+fe|C|Bell founding|Casting bells in loam moulds and tuning them by paring metal from the inside, for towers, clocks and hand-ringers.
+fe|C|Chain making|Forging chain by hand at the fire, bending and welding each hot link through the last.
+fe|C|Coppersmithing (objects)|Raising, planishing and joining sheet copper into pans, kettles, jugs and vessels.
+fe|C|Engine turned engraving|Cutting fine interlacing patterns into metal on a rose engine or straight-line machine, turned by hand.
+fe|C|Maille making|Linking and riveting thousands of small iron rings into mail shirts and coifs.
+fe|C|Metal thread making|Drawing gold and silver into fine wire and wrapping it round silk, for embroidery, braid and regalia.
+fe|C|Saw making|Making hand saws: cutting, hammering and tensioning the blade, then setting and sharpening each tooth.
+fe|C|Scissor making|Forging, grinding and putting-together scissors by hand so the blades meet sweetly along their length.
+fe|C|Silver spinning|Pressing a disc of silver over a turning wooden form on a lathe, coaxing it into a bowl or beaker.
+fe|C|Spade making (forged heads)|Forging the heads of spades and shovels from hot steel under the hammer.
+fe|C|Tinsmithing|Cutting, folding, wiring and soldering tinplate into lanterns, cans, cups and baking tins.
+fe|C|Watch dial enamelling|Fusing layers of glassy enamel onto watch faces in the kiln, then painting the numerals.
+fe|E|Armour and helmet making|Raising plate armour and helmets from flat sheet steel with hammer and stake.
+fe|E|Bicycle frame making|Cutting, mitring and brazing steel tubes into made-to-measure bicycle frames.
+fe|E|Folding knife making|Making pocket knives by hand: blade, spring and scales fitted so the blade snaps true.
+fe|E|Hand engraving|Cutting letters, crests and ornament into metal with a hand-pushed graver.
+fe|E|Hand grinding|Grinding and glazing blades by hand on turning stones, as the old cutlery grinders did.
+fe|E|Lorinery|Making the metal parts of horse tack: bits, stirrups, spurs and buckles.
+fe|E|Pewter working|Casting, turning and finishing pewter into tankards, plates and spoons.
+fe|E|Sgian dubh and dirk making|Making the dirk and the little stocking-knife worn with Highland dress.
+fe|E|Silversmithing Allied Trades|The specialist trades around silversmithing: chasing, piercing, polishing, spinning and more.
+li|X|Lacrosse stick making|Steaming and bending hickory into the hooked head of a lacrosse stick, strung with gut.
+li|C|Clog making|Carving clog soles from alder, birch or sycamore and nailing on the leather uppers.
+li|C|Figurehead and ship carving|Carving figureheads, trailboards and decoration for the bows and sterns of ships.
+li|C|Hat block making|Carving the wooden forms over which felt and straw hats are steamed and shaped.
+li|C|Plane making|Making wooden planes for joiners and moulding planes that cut a profile in one pass.
+li|C|Rake making|Making wooden hay rakes: cleft tines driven through an ash head on a bent handle.
+li|C|Spinning wheel making|Turning and fitting the wheel, flyer and treadle of a working spinning wheel.
+li|C|Wainwrighting|Building farm wagons and carts, each region with its own shape and colour.
+li|E|Brush making|Setting bristle, fibre or hair into wooden stocks by hand to make brushes.
+li|E|Coach building|Building the wooden bodies and running gear of horse-drawn carriages.
+li|E|Composition picture frame making|Pressing ornament in a putty-like composition and gilding it onto picture frames.
+li|E|Coopering (non-spirits)|Making casks, tubs and buckets from shaped staves held tight by hoops.
+li|E|Cricket bat making|Pressing and shaping a cleft of willow into a cricket bat, with a spliced cane handle.
+li|E|Hewing|Squaring round logs into beams by eye, with the axe and the broad axe.
+li|E|Hurdle making|Making hurdles for fencing and folding sheep, woven of hazel or cleft from ash and chestnut.
+li|E|Ladder making|Making wooden ladders from cleft poles with tapered rungs driven through.
+li|E|Marionette making|Carving and jointing string puppets and balancing them to move on their controls.
+li|E|Shinty caman making|Shaping the curved stick of shinty from laminated or bent ash and hickory.
+li|E|Shoe and boot last and tree making|Carving the wooden lasts that shoes are built around, and the trees that keep their shape.
+li|E|Wheelwrighting|Making wooden cartwheels: hub, spokes and felloes, bound tight with a shrunk-on iron tyre.
+li|E|Wooden pipe making|Turning smoking pipes from briar and other woods.
+te|C|Damask weaving (linen)|Weaving linen damask, where the pattern appears in light and shade from the weave alone.
+te|C|Fabric flower making|Cutting, dyeing and shaping silk and cotton into flowers for millinery, theatre and dress.
+te|C|Fabric pleating|Setting permanent pleats into cloth by folding it between paper moulds and steaming it.
+te|C|Frame knitting|Knitting on hand-operated knitting frames, the machines that made stockings for centuries.
+te|C|Horsehair weaving|Weaving long horsetail hair, one strand at a time, into lustrous cloth for upholstery.
+te|C|Linen beetling|Pounding linen cloth with rows of wooden hammers until it takes on a hard, glossy sheen.
+te|C|Quilting in a frame|Hand-quilting layers of cloth and wadding stretched in a large wooden frame.
+te|C|Silk ribbon making|Weaving narrow silk ribbons, plain and patterned, on specialist looms.
+te|E|Flax, hemp and nettle (bast fibre) processing|Retting, breaking and scutching plant stems to free the long fibres for spinning.
+te|E|Lace making (bobbin lace)|Twisting and crossing threads on bobbins over a pinned pattern to make lace.
+te|E|Nalbinding|Building fabric from short lengths of yarn looped with a single needle, an older cousin of knitting.
+te|E|Passementerie|Making tassels, fringes, cords and braids to trim furnishings and uniforms.
+te|E|Shetland lace knitting|Knitting fine lace shawls in the Shetland tradition, light enough to pass through a ring.
+te|E|Silk weaving (skilled trade & manufacturing)|Weaving silk cloth, from plain taffetas to figured brocades.
+te|E|Welsh tapestry weaving (skilled trades & manufacture)|Weaving the reversible double-cloth blankets and fabrics of the Welsh mills.
+vi|C|Basketwork furniture making|Weaving chairs, tables and cribs from willow and cane around a sturdy frame.
+vi|C|Besom broom making|Binding birch or heather twigs onto a handle to make a besom.
+vi|C|Coiled straw basket making|Coiling bundles of straw and stitching each round to the last with split bramble or cane.
+vi|C|Devon stave basket making|Making the sturdy traditional farm baskets of Devon.
+vi|C|Fair Isle straw back chair making|Making the island chair with a high, hooded back of coiled and stitched straw.
+vi|C|Northern Isles basket making|Weaving the straw and rush baskets of Orkney and Shetland, such as the kishie carried on the back.
+vi|C|Rattan furniture making|Steaming and bending rattan cane into furniture, then wrapping and weaving the joints.
+vi|C|Sieve and riddle making|Bending a wooden rim and weaving a mesh of wire or cane to sift soil, grain and gravel.
+vi|C|Sussex trug making|Making shallow garden baskets from thin willow boards set in a chestnut frame.
+vi|C|Swill basket making|Weaving thin, boiled strips of oak into the robust swill baskets of the Lake District.
+vi|E|Bee skep making|Coiling straw into dome-shaped hives for bees.
+vi|E|Corn dolly making|Plaiting the last of the harvest straw into knots, figures and charms.
+vi|E|Hazel basket making|Weaving baskets from split hazel, in the old way.
+vi|E|Orkney chair making|Making the Orkney chair, its high curved back of oat straw stitched onto a wooden frame.
+vi|E|Rush matting|Plaiting and sewing freshwater rushes into mats and seating.
+vi|E|Skeined willow working|Splitting willow rods into fine skeins to weave delicate baskets and wrappings.
+vi|E|Straw working|Plaiting and shaping straw into decorations, hats, mats and more.
+vi|E|Withy pot making|Weaving willow into crab and lobster pots.
+vt|X|Mouth blown sheet glass making|Blowing glass into a long cylinder, then splitting and flattening it into window sheet.
+vt|C|Clay pipe making|Pressing and firing white clay tobacco pipes in iron moulds.
+vt|C|Copper wheel glass engraving|Engraving glass against small spinning copper wheels fed with abrasive and oil.
+vt|C|Cut crystal glass making (skilled trades & manufacture)|Cutting deep, sparkling patterns into heavy lead crystal on stone and diamond wheels.
+vt|C|Diamond cutting|Cleaving, sawing and polishing rough diamonds into faceted stones.
+vt|C|Encaustic tile making|Making tiles with patterns inlaid in different coloured clays, as in medieval church floors.
+vt|C|Glass eye making|Lampworking glass eyes, for people and for taxidermy, matched by hand.
+vt|C|Industrial pottery|The skilled hand trades of the pottery factory: throwing, turning, casting, decorating.
+vt|C|Pietra Dura (Pietre Dure)|Cutting and fitting hard coloured stones into pictures so close the joins vanish.
+vt|E|Brick making|Moulding and firing bricks by hand for building and repair.
+vt|E|Brilliant cutting|Cutting and polishing decorative patterns into glass, as on old pub mirrors and windows.
+vt|E|Flintwork (buildings)|Building with flint: knapping the nodules square and setting them in lime mortar.
+vt|E|Gauged brickwork|Rubbing soft bricks precisely to shape for arches and fine work, with joints thin as paper.
+vt|E|Glassworking (scientific glassware)|Shaping glass tube in the flame into apparatus for laboratories.
+vt|E|Historic stained glass window making|Making and repairing leaded windows of painted and coloured glass.
+vt|E|Neon making|Bending glass tube in the flame into letters and shapes, then filling it with gas.
+vt|E|Reverse glass sign painting|Painting and gilding signs on the back of glass, lettering written backwards.
+vt|E|Slate working|Splitting and dressing slate for roofs, walls and signs.
+co|X|Cricket ball making (hand stitched)|Stitching the leather quarters of a cricket ball around its cork core by hand.
+co|C|Bowed felt hat making|Making felt hats from fur fibres scattered and matted by the vibration of a bow string.
+co|C|Fan making|Making folding fans: carving the sticks and pleating and painting the leaf.
+co|C|Glove making|Cutting and sewing fine leather gloves, stretched and pressed to fit the hand.
+co|C|Hat plaiting|Plaiting straw into long braids, to be sewn up into hats.
+co|C|Horse collar making|Stuffing and stitching the heavy leather collars of working horses.
+co|C|Plume making|Preparing and curling feathers into plumes for hats, regalia and ceremonial dress.
+co|C|Pointe shoe making|Making ballet's pointe shoes: the hard box of layered fabric and glue, hand-sewn.
+co|C|Straw hat making|Sewing plaited straw into hats and blocking them into shape.
+co|C|Tanning (oak bark)|Turning hides into leather by soaking them in pits of oak bark liquor for a year or more.
+co|C|Whip making (horse)|Plaiting leather and gut over a stock to make whips for driving and riding.
+co|E|Coach trimming|Upholstering and finishing the interiors of carriages and fine vehicles.
+co|E|Falconry furniture making|Making the hoods, jesses, bells and gloves of the falconer.
+co|E|Hat making|Blocking, stitching and trimming hats by hand.
+co|E|Horn, antler and bone working|Softening, pressing and carving horn, antler and bone into spoons, combs and handles.
+co|E|Kilt making|Hand-pleating and sewing tartan into a kilt, the pleats matched to the sett.
+co|E|Shoe and boot making (handsewn)|Making shoes and boots by hand on the last, welts and soles stitched with waxed thread.
+co|E|Side saddle making|Making the side saddle, with its pommels and careful balance for the rider.
+co|E|Sporran making|Making the pouch worn with Highland dress, in leather, fur and metal.
+co|E|Tanning (vegetable)|Turning hides into leather with tannins drawn from bark, wood and leaves.
+co|E|Umbrella making|Cutting, sewing and fitting cloth to a frame of ribs and stretchers.
+ch|X|Mould and deckle making|Making the wire-faced moulds and wooden deckles on which handmade paper is formed.
+ch|C|Fore edge painting|Painting a hidden picture on the fanned edges of a book's pages, then gilding over it.
+ch|C|Matte Painting|Painting landscapes on glass or canvas to stand in for scenery in film.
+ch|C|Paper making (commercial handmade)|Forming sheets of paper one at a time from pulp in a mould, for sale.
+ch|C|Parchment and vellum making|Stretching and scraping animal skin on a frame into a writing surface that lasts for centuries.
+ch|E|Block printing (wallpaper and textiles)|Printing pattern by hand from carved wooden blocks onto paper and cloth.
+ch|E|Canal art and boat painting|Painting roses and castles on narrowboats and their ware.
+ch|E|Fairground art|Painting and gilding the lettering, scrolls and scenes of fairground rides.
+ch|E|Graining and marbling|Painting surfaces to imitate the grain of wood and the veining of marble.
+ch|E|Illumination|Painting and gilding initials and borders on manuscripts.
+ch|E|Lacquerwork (japanning, coromandel and other lacquerwork)|Building up layers of lacquer or varnish and decorating them, as in English japanning.
+ch|E|Letterpress|Setting metal and wood type by hand and printing from it on the press.
+ch|E|Lithography|Drawing on stone or plate with greasy ink and printing from it.
+ch|E|Marbling|Floating colours on a thickened bath, combing them into patterns and lifting them onto paper.
+ch|E|Petrykivka decorative painting & Ukrainian folk art|Painting the flowing floral ornament of Petrykivka, a Ukrainian folk tradition.
+ch|E|Pigment making|Grinding and preparing pigments from earths, minerals and plants.
+ch|E|Pysanka, Ukrainian tradition and art of decorating eggs|Decorating eggs with wax-resist patterns and dyes in the Ukrainian tradition.
+ch|E|Type founding and manufacture|Casting metal type for letterpress printing.
+ch|E|Vardo art and living waggon crafts|Building, carving and painting the living waggons of Romani families.
+ma|C|Bow making (musical)|Making the bows of violins, violas and cellos: the stick shaped, cambered and haired.
+ma|C|Flute making (concert)|Making concert flutes, their tubes and keywork built and voiced by hand.
+ma|C|Orrery making|Making orreries, the clockwork models of the planets turning round the sun.
+ma|C|Piano making|Building pianos: case, soundboard, action and strings.
+ma|C|Scientific & optical instrument making|Making instruments that measure and magnify, from sextants to microscopes.
+ma|C|Watch making|Making watches by hand, movement and all.
+ma|E|Bagpipe making (Northumbrian pipes, smallpipes and bellows blown pipes)|Turning chanters and drones and reeding the gentler bellows-blown pipes.
+ma|E|Brass musical instrument making|Bending and joining brass tube into horns, trumpets and their kin.
+ma|E|Clock making|Making clocks, from wheel cutting to case.
+ma|E|Free reed instrument making|Making concertinas, accordions and harmoniums, each reed tuned by hand.
+ma|E|Globe making|Making globes by pasting printed paper segments onto a sphere.
+ma|E|Harp making|Building harps, from the small lap harp to the concert harp.
+ma|E|Keyboard instrument making|Making harpsichords, clavichords and virginals.
+ma|E|Lute Making|Building lutes from thin ribs bent into a bowl, with a carved rose in the soundboard.
+ma|E|Mechanical organ making|Making barrel and fairground organs that play by themselves.
+ma|E|Organ building|Building church and chamber organs, voicing each pipe.
+ma|E|Percussion instrument making|Making drums, tambourines and other instruments that are struck.
+ma|E|Spectacle making|Making spectacle frames by hand in horn, metal and acetate.
+ma|E|Woodwind instrument making|Turning and boring recorders, clarinets, oboes and bassoons.
+mr|C|Currach making|Building the light currach of the west coast, a lath frame covered in tarred canvas or hide.
+mr|C|Highlands and Islands thatching|Thatching in the Highlands and Islands with marram, heather and straw, roped down against the wind.
+mr|C|Millwrighting|Building and repairing windmills and watermills, from gearing to sails.
+mr|C|Welsh Vernacular Thatching|Thatching in the old Welsh manner, with local straw, reed and techniques.
+mr|C|Wooden fishing net making|Making landing nets for anglers with bent wooden frames.
+mr|E|Boat building (traditional wooden)|Building wooden boats: lofting, setting up, planking and caulking.
+mr|E|Coracle making|Weaving a round, one-person river boat of willow or ash laths and covering it in calico and pitch.
+mr|E|Cornish hedging|Building the stone-faced earth banks that divide Cornish fields.
+mr|E|Fender making|Knotting rope into fenders to protect boats where they touch.
+mr|E|Irish Vernacular Thatching|Thatching in the Irish tradition with straw and reed.
+mr|E|Oar, mast, spar and flagpole making|Shaping oars, masts and spars from long straight timber.
+mr|E|Pargeting, stucco & scagliola|Modelling plaster in relief on walls and ceilings, and making imitation marble.
+mr|E|Rigging|Making and fitting the standing and running rigging of sailing vessels.
+mr|E|Rope making|Twisting fibres into yarns, yarns into strands and strands into rope along a ropewalk.
+mr|E|Sail making|Cutting, seaming and roping sails by hand.
+mr|E|Spar making|Splitting and twisting hazel or willow into the spars that pin thatch to the roof.
+mr|E|Split cane rod making|Building fishing rods from strips of split bamboo, planed and glued into a hexagon.
+`;
+const CRAFTS = FAMILIES.map(()=>[]);
+RAW.trim().split('\n').forEach(line=>{
+  const [fk,st,name,desc]=line.split('|'); const fi=FAMILIES.findIndex(f=>f.key===fk);
+  CRAFTS[fi].push({ name, st, desc, fam:fi, emblem:emblemFor(name, FAMILIES[fi].emblem) });
+});
+function emblemFor(name, dflt){
+  const n=name.toLowerCase();
+  if(/bell founding/.test(n)) return 'bell';
+  if(/watch|clock|orrery/.test(n)) return 'clock';
+  if(/scissor/.test(n)) return 'scissors';
+  if(/hat|plume/.test(n) && !/thatch|hat block/.test(n)) return 'hat';
+  if(/clog|shoe|boot/.test(n)) return 'clog';
+  if(/wheel|wain|coach building/.test(n)) return 'wheel';
+  if(/thatch/.test(n)) return 'cottage';
+  if(/rope|rigging|fender|net/.test(n)) return 'rope';
+  if(/besom|brush/.test(n)) return 'broom';
+  if(/cooper/.test(n)) return 'barrel';
+  if(/hewing|figurehead|ladder|hurdle|rake/.test(n)) return 'axe';
+  return dflt;
+}
+/* ------------------------------------------------------------------ */
+/*  HISTORICAL QUOTATIONS — one per craft where a fitting one exists,  */
+/*  otherwise one that speaks for the whole materia.                   */
+/*  All texts are public domain: plays, poems, novels and essays.     */
+/* ------------------------------------------------------------------ */
+const MIT=(play,title,act,sc,year)=>['http://shakespeare.mit.edu/'+play+'/'+play+'.'+act+'.'+sc+'.html', 'Shakespeare, '+title+' ('+year+'), Act '+act+', Scene '+sc];
+const MITI=(play,title,where,year)=>['http://shakespeare.mit.edu/'+play+'/index.html', 'Shakespeare, '+title+' ('+year+'), '+where];
+const WIKI=(page,label)=>['https://en.wikipedia.org/wiki/'+page,label];
+const Q=(q,[url,cite],note)=>({q,url,cite,note});
+
+const FAMQ = {
+  fe: Q('Under a spreading chestnut-tree / The village smithy stands; / The smith, a mighty man is he, / With large and sinewy hands.', WIKI('The_Village_Blacksmith','Henry Wadsworth Longfellow, “The Village Blacksmith” (1840)')),
+  li: Q('And this our life, exempt from public haunt, / Finds tongues in trees, books in the running brooks.', MIT('asyoulikeit','As You Like It',2,1,'c. 1599')),
+  te: Q('Quince: Nick Bottom, the weaver. / Bottom: Ready. Name what part I am for, and proceed.', MIT('midsummer','A Midsummer Night’s Dream',1,2,'c. 1595'), 'the weaver who wanted to play every part'),
+  vi: Q('Willows whiten, aspens quiver, / Little breezes dusk and shiver.', WIKI('The_Lady_of_Shalott','Alfred Tennyson, “The Lady of Shalott” (1842)')),
+  vt: Q('Sermons in stones, and good in every thing.', MIT('asyoulikeit','As You Like It',2,1,'c. 1599')),
+  co: Q('Costly thy habit as thy purse can buy… / For the apparel oft proclaims the man.', MIT('hamlet','Hamlet',1,3,'c. 1600'), 'Polonius advising his son'),
+  ch: Q('A good book is the precious life-blood of a master spirit.', WIKI('Areopagitica','John Milton, Areopagitica (1644)')),
+  ma: Q('If music be the food of love, play on.', MIT('twelfth_night','Twelfth Night',1,1,'c. 1601')),
+  mr: Q('The fair breeze blew, the white foam flew, / The furrow followed free.', WIKI('The_Rime_of_the_Ancient_Mariner','Samuel Taylor Coleridge, “The Rime of the Ancient Mariner” (1798)')),
+};
+
+const QUOTES = {
+  /* replacements for the former Bible verses */
+  'Arrowsmithing': Q('I shot an arrow into the air, / It fell to earth, I knew not where.', WIKI('Henry_Wadsworth_Longfellow','Henry Wadsworth Longfellow, “The Arrow and the Song” (1845)')),
+  'Maille making': Q('Of fustian he wered a gypoun / Al bismotered with his habergeoun.', WIKI('General_Prologue','Geoffrey Chaucer, The Canterbury Tales, General Prologue (c. 1390)'), 'the Knight’s tunic, still stained with rust from his mail shirt'),
+  'Saw making': Q('Full of wise saws and modern instances.', MIT('asyoulikeit','As You Like It',2,7,'c. 1599'), 'a pun: these saws are old sayings'),
+  'Hand engraving': Q('Which yet survive, stamp’d on these lifeless things, / The hand that mock’d them and the heart that fed.', WIKI('Ozymandias','Percy Bysshe Shelley, “Ozymandias” (1818)'), 'a carver’s skill outlasting the king he carved'),
+  'Hand grinding': Q('Why dost thou whet thy knife so earnestly?', MIT('merchant','The Merchant of Venice',4,1,'c. 1597')),
+  'Lorinery': Q('And whan he rood, men myghte his brydel heere / Gynglen in a whistlynge wynd als cleere / And eek as loude as dooth the chapel belle.', WIKI('General_Prologue','Geoffrey Chaucer, The Canterbury Tales, General Prologue (c. 1390)'), 'the Monk’s bridle, jingling as loud as a chapel bell'),
+  'Silversmithing Allied Trades': Q('Who chooseth me shall get as much as he deserves.', MIT('merchant','The Merchant of Venice',2,7,'c. 1597'), 'the words on the silver casket'),
+  'Spinning wheel making': Q('O leeze me on my spinnin-wheel, / And leeze me on my rock and reel.', WIKI('Robert_Burns','Robert Burns, “Bess and her Spinning-Wheel” (1792)'), '“leeze me on”: blessings on; the rock is the distaff'),
+  'Hewing': Q('There’s a divinity that shapes our ends, / Rough-hew them how we will.', MIT('hamlet','Hamlet',5,2,'c. 1600')),
+  'Ladder making': Q('Lowliness is young ambition’s ladder, / Whereto the climber-upward turns his face.', MIT('julius_caesar','Julius Caesar',2,1,'1599')),
+  'Wheelwrighting': Q('The wheel is come full circle.', MIT('lear','King Lear',5,3,'c. 1606')),
+  'Flax, hemp and nettle (bast fibre) processing': Q('Blue were her eyes as the fairy-flax, / Her cheeks like the dawn of day.', WIKI('The_Wreck_of_the_Hesperus','Henry Wadsworth Longfellow, “The Wreck of the Hesperus” (1842)')),
+  'Silk weaving (skilled trade & manufacturing)': Q('There she weaves by night and day / A magic web with colours gay.', WIKI('The_Lady_of_Shalott','Alfred Tennyson, “The Lady of Shalott” (1842)')),
+  'Welsh tapestry weaving (skilled trades & manufacture)': Q('How now! a rat? Dead, for a ducat, dead!', MIT('hamlet','Hamlet',3,4,'c. 1600'), 'Hamlet stabs through the arras, a hanging tapestry, at Polonius hidden behind it'),
+  'Besom broom making': Q('I am sent with broom before, / To sweep the dust behind the door.', MIT('midsummer','A Midsummer Night’s Dream',5,1,'c. 1595'), 'Puck, tidying for the fairies'),
+  'Mouth blown sheet glass making': Q('Lend me a looking-glass; / If that her breath will mist or stain the stone, / Why, then she lives.', MIT('lear','King Lear',5,3,'c. 1606')),
+  'Diamond cutting': Q('Up above the world so high, / Like a diamond in the sky.', WIKI('Twinkle,_Twinkle,_Little_Star','Jane Taylor, “The Star” (1806)')),
+  'Industrial pottery': Q('Turn, turn, my wheel! Turn round and round / Without a pause, without a sound: / So spins the flying world away!', ['https://hwlongfellow.org/poems_poem.php?pid=307','Henry Wadsworth Longfellow, “Kéramos” (1878)'], 'the potter’s song'),
+  'Brick making': Q('He made a chimney in my father’s house, and the bricks are alive at this day to testify it.', MIT('2henryvi','Henry VI, Part 2',4,2,'c. 1591'), 'a rebel vouching for Jack Cade, a bricklayer’s son'),
+  'Neon making': Q('But, soft! what light through yonder window breaks?', MIT('romeo_juliet','Romeo and Juliet',2,2,'c. 1595')),
+  'Horse collar making': Q('A horse! a horse! my kingdom for a horse!', MIT('richardiii','Richard III',5,4,'c. 1593')),
+  'Pointe shoe making': Q('When you do dance, I wish you / A wave o’ the sea, that you might ever do / Nothing but that.', MIT('winters_tale','The Winter’s Tale',4,4,'c. 1611')),
+  'Orrery making': Q('There’s not the smallest orb which thou behold’st / But in his motion like an angel sings.', MIT('merchant','The Merchant of Venice',5,1,'c. 1597'), 'the music of the spheres'),
+  'Brass musical instrument making': Q('Farewell the neighing steed, and the shrill trump.', MIT('othello','Othello',3,3,'c. 1603')),
+  'Harp making': Q('The harp that once through Tara’s halls / The soul of music shed.', WIKI('Thomas_Moore','Thomas Moore, Irish Melodies (1808)')),
+  'Percussion instrument making': Q('The spirit-stirring drum, the ear-piercing fife.', MIT('othello','Othello',3,3,'c. 1603')),
+  'Boat building (traditional wooden)': Q('Build me straight, O worthy Master! / Staunch and strong, a goodly vessel.', WIKI('Henry_Wadsworth_Longfellow','Henry Wadsworth Longfellow, “The Building of the Ship” (1849)')),
+  'Oar, mast, spar and flagpole making': Q('The oars were silver, / Which to the tune of flutes kept stroke.', MIT('cleopatra','Antony and Cleopatra',2,2,'c. 1606'), 'Cleopatra’s barge'),
+  'Split cane rod making': Q('Give me mine angle; we’ll to the river.', MIT('cleopatra','Antony and Cleopatra',2,5,'c. 1606'), 'Cleopatra goes fishing'),
+
+  /* Ferrum */
+  'Gold beating': Q('Like gold to airy thinness beat.', WIKI('A_Valediction:_Forbidding_Mourning','John Donne, “A Valediction: Forbidding Mourning” (1633)'), 'two parted souls, stretched thin like beaten gold'),
+  'Bell founding': Q('Fest gemauert in der Erden / Steht die Form, aus Lehm gebrannt.', WIKI('Song_of_the_Bell','Friedrich Schiller, “Das Lied von der Glocke” (1798)'), '“Walled fast in the earth stands the mould of fired clay”: the opening of a poem built on the casting of a bell'),
+  'Chain making': Q('What the hammer? what the chain? / In what furnace was thy brain? / What the anvil?', WIKI('The_Tyger','William Blake, “The Tyger” (1794)')),
+  'Scissor making': Q('My master preaches patience to him and the while / His man with scissors nicks him like a fool.', MIT('comedy_errors','The Comedy of Errors',5,1,'c. 1594')),
+  'Spade making (forged heads)': Q('A pick-axe, and a spade, a spade, / For and a shrouding sheet.', MIT('hamlet','Hamlet',5,1,'c. 1600'), 'the gravedigger, singing at his work'),
+  'Tinsmithing': Q('I can drink with any tinker in his own language during my life.', MIT('1henryiv','Henry IV, Part 1',2,4,'c. 1597'), 'Prince Hal, boasting of his tavern education'),
+  'Watch dial enamelling': Q('And then he drew a dial from his poke, / And, looking on it with lack-lustre eye, / Says very wisely, ‘It is ten o’clock.’', MIT('asyoulikeit','As You Like It',2,7,'c. 1599')),
+  'Armour and helmet making': Q('The armourers, accomplishing the knights, / With busy hammers closing rivets up, / Give dreadful note of preparation.', MITI('henryv','Henry V','Chorus to Act 4','1599'), 'the night before Agincourt'),
+  'Folding knife making': Q('A Sheffeld thwitel baar he in his hose.', WIKI('The_Reeve%27s_Tale','Geoffrey Chaucer, “The Reeve’s Tale” (c. 1390)'), 'he carried a Sheffield knife in his stocking: the earliest literary mention of Sheffield blades'),
+  'Sgian dubh and dirk making': Q('Is this a dagger which I see before me, / The handle toward my hand?', MIT('macbeth','Macbeth',2,1,'1606')),
+  /* Lignum */
+  'Rake making': Q('As leene was his hors as is a rake.', WIKI('General_Prologue','Geoffrey Chaucer, The Canterbury Tales, General Prologue (c. 1390)'), 'the poor Clerk of Oxford, whose horse was as lean as a rake'),
+  'Coach building': Q('Her chariot is an empty hazel-nut / Made by the joiner squirrel or old grub, / Time out o’ mind the fairies’ coachmakers.', MIT('romeo_juliet','Romeo and Juliet',1,4,'c. 1595'), 'Mercutio on Queen Mab'),
+  'Marionette making': Q('O excellent motion! O exceeding puppet!', MIT('two_gentlemen','The Two Gentlemen of Verona',2,1,'c. 1590')),
+  'Shoe and boot last and tree making': Q('Ne supra crepidam sutor iudicaret.', WIKI('Ne_sutor_ultra_crepidam','Pliny the Elder, Natural History XXXV (c. 77 AD)'), '“let the shoemaker not judge above the shoe”: the root of “let the cobbler stick to his last”'),
+  'Wooden pipe making': Q('A custome lothsome to the eye, hatefull to the Nose, harmefull to the braine, dangerous to the Lungs.', WIKI('A_Counterblaste_to_Tobacco','King James I, A Counterblaste to Tobacco (1604)')),
+  /* Textus */
+  'Damask weaving (linen)': Q('She never told her love, / But let concealment, like a worm i’ the bud, / Feed on her damask cheek.', MIT('twelfth_night','Twelfth Night',2,4,'c. 1601')),
+  'Lace making (bobbin lace)': Q('And the free maids that weave their thread with bones.', MIT('twelfth_night','Twelfth Night',2,4,'c. 1601'), 'bone bobbins: lace-makers at work, singing'),
+  'Shetland lace knitting': Q('The spinsters and the knitters in the sun.', MIT('twelfth_night','Twelfth Night',2,4,'c. 1601')),
+  /* Vimen */
+  'Sieve and riddle making': Q('But in a sieve I’ll thither sail.', MIT('macbeth','Macbeth',1,3,'1606'), 'a witch’s boast'),
+  'Rush matting': Q('Let wantons light of heart / Tickle the senseless rushes with their heels.', MIT('romeo_juliet','Romeo and Juliet',1,4,'c. 1595'), 'rushes strewn and matted on Elizabethan floors'),
+  'Bee skep making': Q('So work the honey-bees, / Creatures that by a rule in nature teach / The act of order to a peopled kingdom.', MIT('henryv','Henry V',1,2,'1599')),
+  'Corn dolly making': Q('Thee sitting careless on a granary floor, / Thy hair soft-lifted by the winnowing wind.', WIKI('To_Autumn','John Keats, “To Autumn” (1820)'), 'the harvest spirit, as a corn dolly is'),
+  /* Vitrum et Lapis */
+  'Clay pipe making': Q('Old King Cole was a merry old soul… He called for his pipe, and he called for his bowl.', WIKI('Old_King_Cole','“Old King Cole”, nursery rhyme (first printed c. 1708)')),
+  'Glass eye making': Q('Get thee glass eyes; / And, like a scurvy politician, seem / To see the things thou dost not.', MIT('lear','King Lear',4,6,'c. 1606')),
+  'Historic stained glass window making': Q('Lord, how can man preach thy eternall word? / He is a brittle crazie glasse.', WIKI('George_Herbert','George Herbert, “The Windows”, The Temple (1633)'), 'a poem on preachers as church windows, letting light through coloured glass'),
+  /* Corium et Vestis */
+  'Fan making': Q('I could brain him with his lady’s fan.', MIT('1henryiv','Henry IV, Part 1',2,3,'c. 1597')),
+  'Glove making': Q('O, that I were a glove upon that hand, / That I might touch that cheek!', MIT('romeo_juliet','Romeo and Juliet',2,2,'c. 1595'), 'written by a glover’s son'),
+  'Plume making': Q('Farewell the plumed troop, and the big wars, / That make ambition virtue!', MIT('othello','Othello',3,3,'c. 1603')),
+  'Tanning (oak bark)': Q('A tanner will last you nine year… his hide is so tanned with his trade, that he will keep out water a great while.', MIT('hamlet','Hamlet',5,1,'c. 1600'), 'the gravedigger'),
+  'Whip making (horse)': Q('For who would bear the whips and scorns of time.', MIT('hamlet','Hamlet',3,1,'c. 1600')),
+  'Falconry furniture making': Q('If I do prove her haggard, / Though that her jesses were my dear heart-strings, / I’d whistle her off.', MIT('othello','Othello',3,3,'c. 1603'), 'jesses: the leather straps on a hawk’s legs'),
+  'Hat making': Q('“I keep them to sell,” the Hatter added as an explanation; “I’ve none of my own. I’m a hatter.”', ['https://www.gutenberg.org/ebooks/11','Lewis Carroll, Alice’s Adventures in Wonderland (1865), ch. 11']),
+  'Kilt making': Q('My heart’s in the Highlands, my heart is not here.', WIKI('My_Heart%27s_in_the_Highlands','Robert Burns, “My Heart’s in the Highlands” (1789)')),
+  'Shoe and boot making (handsewn)': Q('A trade, sir, that, I hope, I may use with a safe conscience; which is, indeed, sir, a mender of bad soles.', MIT('julius_caesar','Julius Caesar',1,1,'1599'), 'a cobbler’s pun'),
+  'Side saddle making': Q('Ride a cock-horse to Banbury Cross, / To see a fine lady upon a white horse.', WIKI('Ride_a_cock_horse_to_Banbury_Cross','“Ride a Cock-Horse to Banbury Cross”, nursery rhyme (printed 1784)')),
+  'Umbrella making': Q('After this I spent a great deal of time and pains to make me an umbrella.', ['https://standardebooks.org/ebooks/daniel-defoe/the-life-and-adventures-of-robinson-crusoe/text/chapter-9','Daniel Defoe, Robinson Crusoe (1719)']),
+  /* Charta et Pigmentum */
+  'Paper making (commercial handmade)': Q('Contrary to the king, his crown and dignity, thou hast built a paper-mill.', MIT('2henryvi','Henry VI, Part 2',4,7,'c. 1591'), 'Jack Cade’s charge against Lord Say'),
+  'Parchment and vellum making': Q('Is not this a lamentable thing, that of the skin of an innocent lamb should be made parchment?', MIT('2henryvi','Henry VI, Part 2',4,2,'c. 1591')),
+  'Letterpress': Q('Whereas, before, our forefathers had no other books but the score and the tally, thou hast caused printing to be used.', MIT('2henryvi','Henry VI, Part 2',4,7,'c. 1591')),
+  'Illumination': Q('Art thou not Oderisi, / Agobbio’s honour, and honour of that art / Which is in Paris called illuminating?', ['https://ccel.org/d/dante/purgatorio/purg12.htm','Dante, Purgatorio XI (c. 1315), tr. Longfellow (1867)'], 'Dante meets the great illuminator Oderisi of Gubbio'),
+  'Vardo art and living waggon crafts': Q('There’s night and day, brother, both sweet things; sun, moon, and stars, brother, all sweet things; there’s likewise a wind on the heath.', WIKI('Lavengro','George Borrow, Lavengro (1851)'), 'Jasper Petulengro, by the Romani tents'),
+  /* Musica et Machina */
+  'Watch making': Q('’Tis with our judgments as our watches, none / Go just alike, yet each believes his own.', WIKI('An_Essay_on_Criticism','Alexander Pope, An Essay on Criticism (1711)')),
+  'Bagpipe making (Northumbrian pipes, smallpipes and bellows blown pipes)': Q('And others, when the bagpipe sings i’ the nose…', MIT('merchant','The Merchant of Venice',4,1,'c. 1597')),
+  'Clock making': Q('I wasted time, and now doth time waste me; / For now hath time made me his numbering clock.', MIT('richardii','Richard II',5,5,'c. 1595')),
+  'Globe making': Q('The great globe itself, / Yea, all which it inherit, shall dissolve.', MIT('tempest','The Tempest',4,1,'1611')),
+  'Keyboard instrument making': Q('How oft, when thou, my music, music play’st, / Upon that blessed wood whose motion sounds / With thy sweet fingers.', ['http://shakespeare.mit.edu/Poetry/sonnet.CXXVIII.html','Shakespeare, Sonnet 128 (1609)'], 'a beloved playing the virginals'),
+  'Lute Making': Q('Orpheus with his lute made trees, / And the mountain tops that freeze, / Bow themselves when he did sing.', MIT('henryviii','Henry VIII',3,1,'1613')),
+  'Organ building': Q('There let the pealing organ blow / To the full-voiced quire below.', WIKI('Il_Penseroso','John Milton, “Il Penseroso” (1645)')),
+  'Spectacle making': Q('With spectacles on nose and pouch on side.', MIT('asyoulikeit','As You Like It',2,7,'c. 1599'), 'the sixth of the seven ages of man'),
+  'Woodwind instrument making': Q('Govern these ventages with your fingers and thumb, give it breath with your mouth, and it will discourse most eloquent music.', MIT('hamlet','Hamlet',3,2,'c. 1600'), 'Hamlet with a recorder'),
+  /* Mare et Tectum */
+  'Millwrighting': Q('Though the mills of God grind slowly, yet they grind exceeding small.', WIKI('Henry_Wadsworth_Longfellow','Longfellow, “Retribution”, after Friedrich von Logau (1870)')),
+  'Coracle making': Q('Of twigs and willow boord / They made small boats, covered with bullock’s hide.', WIKI('Pharsalia','Lucan, Pharsalia IV (c. 61 AD), in a 17th-century English version'), 'Lucan likens these hide boats to the Britons’'),
+  'Sail making': Q('Gentle breath of yours my sails / Must fill, or else my project fails.', MITI('tempest','The Tempest','Epilogue','1611'), 'Prospero’s farewell'),
+  'Spar making': Q('She took up each gad, looked critically at it from end to end, cut it to length, split it into four, and sharpened each of the quarters with dexterous blows.', ['https://standardebooks.org/ebooks/thomas-hardy/the-woodlanders/text/chapter-2','Thomas Hardy, The Woodlanders (1887), ch. 2'], 'Marty South making thatching spars by firelight'),
+};
+
+const STATUS = { X:'Extinct in the UK', C:'Critically Endangered', E:'Endangered' };
+const TOTAL = CRAFTS.reduce((a,l)=>a+l.length,0);
+
+/* generative two-line verses, by materia */
+const FAMLEX = {
+  fe:{ mat:['iron','copper','tin','silver','steel','gold'], tool:['hammer','anvil','tongs','graver','file','bellows'], verb:['forge','temper','raise','strike','draw out'], place:['forge','smithy','foundry'] },
+  li:{ mat:['ash','oak','willow','beech','hickory','sycamore'], tool:['adze','drawknife','froe','spokeshave','chisel','pole-lathe'], verb:['cleave','shave','steam','bend','turn'], place:['workshop','coppice','saw-pit'] },
+  te:{ mat:['linen','silk','wool','flax','horsehair','thread'], tool:['shuttle','loom','bobbin','needle','spindle','frame'], verb:['weave','spin','knit','pleat','beat'], place:['mill','loft','weaving shed'] },
+  vi:{ mat:['willow','straw','rush','hazel','rattan','oak swill'], tool:['bodkin','knife','rapping iron','sheaf','withy'], verb:['plait','weave','coil','split','bind'], place:['osier bed','barn','stackyard'] },
+  vt:{ mat:['glass','clay','flint','slate','stone','crystal'], tool:['blowpipe','kiln','wheel','chisel','pontil','mould'], verb:['blow','fire','cut','grind','set'], place:['furnace','kiln','quarry'] },
+  co:{ mat:['leather','hide','horn','felt','kid','feather'], tool:['awl','last','needle','currier\'s knife','block','thimble'], verb:['tan','stitch','shape','stretch','dress'], place:['tannery','bench','tan-pit'] },
+  ch:{ mat:['paper','vellum','ink','pigment','gold leaf','lamp-black'], tool:['quill','press','brush','burin','type','mould'], verb:['print','paint','gild','marble','ink'], place:['press-room','studio','scriptorium'] },
+  ma:{ mat:['brass','spruce','gut','cane','maple','steel spring'], tool:['reed','bow','escapement','gear','pipe','string'], verb:['tune','voice','wind','string','regulate'], place:['organ loft','workshop','bench'] },
+  mr:{ mat:['hemp','canvas','reed','oak plank','straw','tar'], tool:['fid','mallet','legget','caulking iron','palm-needle','spar'], verb:['lay','splice','caulk','thatch','rig'], place:['ropewalk','slipway','roof-ridge'] },
+};
+const VERSES = {
+  any:[
+    ['Who now shall {verb} the {mat},','when the last {tool} is laid down?'],
+    ['The {tool} hangs silent on its nail;','the {mat} still waits for hands.'],
+    ['Of {mat} and {mat2}, by {tool} and patience,','a thing was made to outlast its maker.'],
+    ['In the cold {place} the {tool} is rusting;','the {mat} remembers every hand.'],
+  ],
+  C:[
+    ['Count them: so few left who {verb} the {mat},','and fewer still who learn.'],
+    ['Teach one, and the {mat} will answer;','teach none, and the {place} falls still.'],
+    ['A single {tool}, a single pair of hands,','and all the knowing of the {mat} between them.'],
+  ],
+  E:[
+    ['Still the {tool} goes on in the {place},','but the young are slow to come.'],
+    ['Pass it on, the {verb} of the {mat},','as it was passed to thee.'],
+  ],
+  X:[
+    ['No hand in all the land is left to {verb} the {mat};','the {tool} is a word in an old book.'],
+    ['Here was a craft. The {place} is empty now,','and the {mat} is bought from far away.'],
+  ],
+};
+function makeVerse(fk, st){
+  const L=FAMLEX[fk], mat=pick(L.mat); let mat2; do{mat2=pick(L.mat);}while(mat2===mat);
+  const pool=Math.random()<0.6&&VERSES[st]?VERSES[st]:VERSES.any;
+  const v=pick(pool), map={ mat, mat2, tool:pick(L.tool), verb:pick(L.verb), place:pick(L.place) };
+  return v.map(s=>cap(s.replace(/\{(\w+)\}/g,(_,k)=>map[k])));
+}
+
+/* ------------------------------------------------------------------ */
+/*  WOODCUT EMBLEMS                                                    */
+/* ------------------------------------------------------------------ */
+function hatch(c,path,angle,gap,lw,rule){
+  c.save(); c.clip(path,rule||'nonzero'); c.translate(100,100); c.rotate(angle);
+  c.strokeStyle=I; c.lineWidth=lw; c.beginPath();
+  for(let x=-170;x<=170;x+=gap){ c.moveTo(x,-170); for(let y=-170;y<=170;y+=17) c.lineTo(x+Math.sin((y+x*3)*0.07)*0.9,y); }
+  c.stroke(); c.restore();
+}
+const rectP=(x,y,w,h)=>{const p=new Path2D();p.rect(x,y,w,h);return p;};
+const circP=(x,y,r)=>{const p=new Path2D();p.arc(x,y,r,0,TAU);return p;};
+function setInk(c,lw){c.strokeStyle=I;c.fillStyle=I;c.lineWidth=lw||4;c.lineCap='round';c.lineJoin='round';}
+function shade(c,path,region,ang,gap,lw){ c.fillStyle=P; c.fill(path); c.save(); c.clip(path); hatch(c,region,ang,gap||4,lw||1.4); c.restore(); }
+
+const EMBLEMS = {
+  anvil(c){
+    setInk(c,3);
+    for(let k=0;k<9;k++){const a=-Math.PI*0.15-k*0.09; c.beginPath(); c.moveTo(100+Math.cos(a)*14,52+Math.sin(a)*14); c.lineTo(100+Math.cos(a)*(30+(k%3)*8),52+Math.sin(a)*(30+(k%3)*8)); c.stroke();}
+    const a=new Path2D('M14 66 Q50 60 66 58 L162 58 L162 84 L142 84 Q128 94 126 112 L136 112 L142 150 L58 150 L64 112 L74 112 Q72 94 58 88 Q36 80 14 66 Z');
+    shade(c,a,rectP(100,60,80,100),0.6,3.8,1.5); setInk(c,5); c.stroke(a);
+    c.fillStyle=I; c.fillRect(64,56,98,6);
+    const base=rectP(46,150,108,22); shade(c,base,rectP(40,148,120,30),-0.6,3.4,1.4); setInk(c,4); c.stroke(base);
+    // hammer
+    setInk(c,7); c.beginPath(); c.moveTo(118,40); c.lineTo(186,4); c.stroke();
+    c.save(); c.translate(112,40); c.rotate(-0.49); const h=new Path2D(); h.rect(-12,-22,24,40); shade(c,h,rectP(-20,-30,40,60),0.3,3,1.3); setInk(c,4); c.stroke(h); c.restore();
+  },
+  plane(c){
+    setInk(c,3);
+    // curling shavings
+    for(let k=0;k<2;k++){ c.beginPath(); for(let t=0;t<12;t+=0.2){ const r=3+t*2.2; const x=72-k*26+Math.cos(t)*r, y=56-k*8+Math.sin(t)*r*0.7; t?c.lineTo(x,y):c.moveTo(x,y);} c.stroke(); }
+    const body=new Path2D('M18 126 L30 92 Q100 82 172 92 L184 126 Z');
+    c.fillStyle=P; c.fill(body);
+    c.save(); c.clip(body); c.strokeStyle=I; c.lineWidth=1.3;
+    for(let y=88;y<130;y+=4.5){ c.beginPath(); c.moveTo(10,y); for(let x=10;x<190;x+=10) c.lineTo(x,y+Math.sin(x*0.05+y)*2.5); c.stroke(); } c.restore();
+    setInk(c,5); c.stroke(body);
+    const tote=new Path2D('M132 90 Q130 52 150 46 Q168 44 168 60 Q160 66 160 90 Z'); shade(c,tote,rectP(130,40,40,60),0.4,3.4,1.3); setInk(c,4); c.stroke(tote);
+    c.fillStyle=P; c.beginPath(); c.ellipse(150,62,5,9,0.2,0,TAU); c.fill(); c.stroke();
+    const iron=new Path2D('M88 92 L96 40 L112 42 L108 92 Z'); c.fillStyle=I; c.fill(iron);
+    c.strokeStyle=P; c.lineWidth=1.5; c.beginPath(); c.moveTo(99,46); c.lineTo(96,86); c.stroke();
+    const wedge=new Path2D('M108 92 L114 56 L124 58 L120 92 Z'); shade(c,wedge,rectP(100,50,30,50),0,3,1.2); setInk(c,3); c.stroke(wedge);
+    c.fillStyle=P; c.beginPath(); c.arc(44,100,7,0,TAU); c.fill(); setInk(c,3); c.stroke();
+    setInk(c,3); c.beginPath(); c.moveTo(8,140); c.lineTo(192,140); c.stroke();
+  },
+  shuttle(c){
+    setInk(c,1.6);
+    for(let x=24;x<=176;x+=8){ c.beginPath(); c.moveTo(x,10); c.lineTo(x,62); c.moveTo(x,140); c.lineTo(x,192); c.stroke(); }
+    c.lineWidth=3; c.beginPath(); c.moveTo(18,62); c.lineTo(182,62); c.moveTo(18,140); c.lineTo(182,140); c.stroke();
+    const s=new Path2D('M10 101 Q100 58 190 101 Q100 144 10 101 Z');
+    shade(c,s,rectP(0,101,200,60),0.5,3.6,1.4); setInk(c,5); c.stroke(s);
+    const slot=new Path2D(); slot.roundRect(62,90,76,22,10); c.fillStyle=I; c.fill(slot);
+    const bob=new Path2D(); bob.roundRect(70,94,60,14,6); c.fillStyle=P; c.fill(bob);
+    setInk(c,1.4); c.beginPath(); for(let x=74;x<128;x+=4){c.moveTo(x,95);c.lineTo(x+2,107);} c.stroke();
+    setInk(c,2); c.beginPath(); c.moveTo(130,101); c.bezierCurveTo(160,70,170,40,196,30); c.stroke();
+    c.fillStyle=I; c.beginPath(); c.arc(20,101,3,0,TAU); c.arc(180,101,3,0,TAU); c.fill();
+  },
+  basket(c){
+    setInk(c,5);
+    c.beginPath(); c.moveTo(44,80); c.bezierCurveTo(44,6,156,6,156,80); c.stroke();
+    c.strokeStyle=P; c.lineWidth=2; c.beginPath(); c.moveTo(44,78); c.bezierCurveTo(44,10,156,10,156,78); c.stroke();
+    const b=new Path2D('M36 82 L164 82 L148 172 L52 172 Z'); c.fillStyle=P; c.fill(b);
+    c.save(); c.clip(b);
+    for(let r=0;r<8;r++){ const y=84+r*11.5; for(let k=0;k<10;k++){ const x=30+k*15+(r%2)*7.5; if((k+r)%2===0){ const cell=rectP(x,y,15,11.5); hatch(c,cell,r%2?0.9:-0.9,2.6,1.1); } } }
+    setInk(c,1.6); for(let r=0;r<=8;r++){ c.beginPath(); c.moveTo(20,84+r*11.5); for(let x=20;x<=180;x+=7.5) c.lineTo(x,84+r*11.5+Math.sin(x*0.42+r)*1.8); c.stroke(); }
+    c.restore();
+    setInk(c,5); c.stroke(b);
+    const rim=new Path2D(); rim.ellipse(100,82,66,9,0,0,TAU); c.fillStyle=P; c.fill(rim); setInk(c,4); c.stroke(rim);
+    setInk(c,1.6); for(let a=0;a<TAU;a+=0.16){ const x=100+Math.cos(a)*66, y=82+Math.sin(a)*9; c.beginPath(); c.moveTo(x-3,y-4); c.lineTo(x+3,y+4); c.stroke(); }
+    setInk(c,3); c.beginPath(); c.moveTo(30,176); c.lineTo(170,176); c.stroke();
+  },
+  vessel(c){
+    setInk(c,5); c.beginPath(); c.moveTo(100,34); c.lineTo(100,2); c.stroke();
+    setInk(c,2); for(let k=0;k<5;k++){ const a=-Math.PI/2+(k-2)*0.35; c.beginPath(); c.moveTo(100+Math.cos(a)*18,22+Math.sin(a)*8); c.lineTo(100+Math.cos(a)*30,22+Math.sin(a)*18); c.stroke(); }
+    const v=new Path2D('M88 34 L112 34 L112 62 Q164 92 160 136 Q156 170 140 176 L60 176 Q44 170 40 136 Q36 92 88 62 Z');
+    shade(c,v,rectP(112,30,60,160),0.25,3.6,1.5); setInk(c,5); c.stroke(v);
+    c.save(); c.clip(v); setInk(c,2.4); c.beginPath(); for(let x=36;x<168;x+=10){ c.lineTo(x,118); c.lineTo(x+5,108); } c.stroke();
+    c.beginPath(); c.moveTo(30,126); c.lineTo(170,126); c.moveTo(30,100); c.lineTo(170,100); c.stroke(); c.restore();
+    c.strokeStyle=P; c.lineWidth=4; c.beginPath(); c.moveTo(62,96); c.quadraticCurveTo(52,130,64,160); c.stroke();
+    setInk(c,3); c.beginPath(); c.moveTo(20,180); c.lineTo(180,180); c.stroke();
+  },
+  hide(c){
+    setInk(c,7); c.strokeRect(18,18,164,164);
+    const R=mulberry32(5); const h=new Path2D(); const pts=[];
+    for(let k=0;k<14;k++){ const a=k/14*TAU, r=56+R()*18+(k%3===0?12:0); pts.push([100+Math.cos(a)*r*1.05,100+Math.sin(a)*r]); }
+    pts.forEach((p,k)=>{ const q=pts[(k+1)%pts.length]; if(!k) h.moveTo(p[0],p[1]); h.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2); }); h.closePath();
+    setInk(c,1.6); pts.forEach(([x,y])=>{ const dx=x-100, dy=y-100; const tx=dx>0?182:18, ty=dy>0?182:18; const ex=Math.abs(dx)>Math.abs(dy)?tx:x+dx*0.4, ey=Math.abs(dx)>Math.abs(dy)?y+dy*0.4:ty; c.beginPath(); c.moveTo(x,y); c.lineTo(clamp(ex,18,182),clamp(ey,18,182)); c.stroke(); });
+    shade(c,h,circP(130,130,60),0.7,4,1.2); setInk(c,4); c.stroke(h);
+    // currier's half-moon knife
+    const k=new Path2D(); k.arc(100,128,30,Math.PI,0); k.closePath(); c.fillStyle=I; c.fill(k);
+    c.strokeStyle=P; c.lineWidth=1.6; c.beginPath(); c.arc(100,128,24,Math.PI*1.1,-Math.PI*0.1); c.stroke();
+    setInk(c,6); c.beginPath(); c.moveTo(100,100); c.lineTo(100,74); c.stroke();
+    c.beginPath(); c.ellipse(100,68,16,7,0,0,TAU); c.fill();
+  },
+  quill(c){
+    c.save(); c.translate(110,90); c.rotate(0.12);
+    const sheet=new Path2D(); sheet.rect(-60,-70,110,140); shade(c,sheet,rectP(20,-80,40,160),0.5,4,1.1); setInk(c,3); c.stroke(sheet);
+    setInk(c,1.5); for(let y=-52;y<60;y+=10){ c.beginPath(); c.moveTo(-48,y); for(let x=-48;x<36;x+=6) c.lineTo(x,y+Math.sin(x*1.3+y)*1.6); c.stroke(); }
+    c.restore();
+    setInk(c,3); c.beginPath(); c.moveTo(56,170); c.quadraticCurveTo(110,90,186,14); c.stroke();
+    c.lineWidth=1.3;
+    for(let t=0.25;t<1;t+=0.03){ const x=56+(186-56)*t-12*Math.sin(t*Math.PI), y=170+(14-170)*t; const len=8+20*Math.sin(t*Math.PI*0.95);
+      c.beginPath(); c.moveTo(x,y); c.lineTo(x-len*0.9,y-len*0.2); c.moveTo(x,y); c.lineTo(x+len*0.5,y+len*0.7); c.stroke(); }
+    const pot=new Path2D(); pot.moveTo(24,186); pot.lineTo(28,150); pot.quadraticCurveTo(50,138,72,150); pot.lineTo(76,186); pot.closePath();
+    c.fillStyle=I; c.fill(pot); c.fillRect(36,138,28,10);
+    c.strokeStyle=P; c.lineWidth=2.5; c.beginPath(); c.moveTo(36,160); c.lineTo(34,180); c.stroke();
+  },
+  lute(c){
+    setInk(c,3);
+    const pb=new Path2D('M90 34 L82 8 L118 8 L110 34 Z'); shade(c,pb,rectP(80,0,40,40),0.3,3,1.2); c.stroke(pb);
+    c.beginPath(); for(let k=0;k<4;k++){ c.moveTo(80,12+k*6); c.lineTo(72,12+k*6); c.moveTo(120,12+k*6); c.lineTo(128,12+k*6);} c.stroke();
+    const neck=rectP(90,30,20,70); shade(c,neck,rectP(100,28,12,74),0,3,1.2); setInk(c,3); c.stroke(neck);
+    c.lineWidth=1.6; for(let y=44;y<100;y+=9){ c.beginPath(); c.moveTo(90,y); c.lineTo(110,y); c.stroke(); }
+    const body=new Path2D('M100 194 C30 194 24 118 70 98 L130 98 C176 118 170 194 100 194 Z');
+    c.fillStyle=P; c.fill(body); c.save(); c.clip(body); hatch(c,circP(150,170,60),0.6,3.6,1.3); c.restore();
+    setInk(c,5); c.stroke(body);
+    c.fillStyle=P; c.beginPath(); c.arc(100,136,19,0,TAU); c.fill(); setInk(c,2.5); c.stroke();
+    c.lineWidth=1.3; c.beginPath(); for(let k=0;k<12;k++){ const a=k/12*TAU; c.moveTo(100,136); c.lineTo(100+Math.cos(a)*18,136+Math.sin(a)*18); } c.stroke();
+    c.beginPath(); c.arc(100,136,10,0,TAU); c.stroke();
+    c.fillStyle=I; c.fillRect(82,168,36,6);
+    setInk(c,1); c.beginPath(); for(let k=0;k<7;k++){ const x=91+k*3; c.moveTo(x,34); c.lineTo(x,170); } c.stroke();
+  },
+  ship(c){
+    setInk(c,4); c.beginPath(); c.moveTo(100,16); c.lineTo(100,132); c.stroke();
+    c.fillStyle=I; c.beginPath(); c.moveTo(100,16); c.lineTo(130,22); c.lineTo(100,28); c.fill();
+    c.lineWidth=1.5; c.beginPath(); c.moveTo(100,30); c.lineTo(22,128); c.moveTo(100,30); c.lineTo(178,126); c.stroke();
+    const s=new Path2D('M56 40 Q100 30 144 40 Q152 72 144 104 Q100 94 56 104 Q48 72 56 40 Z');
+    shade(c,s,rectP(100,30,60,80),0.15,3.6,1.3); setInk(c,4); c.stroke(s);
+    c.lineWidth=2; c.beginPath(); c.moveTo(56,40); c.lineTo(144,40); c.moveTo(52,72); c.quadraticCurveTo(100,62,148,72); c.stroke();
+    const hull=new Path2D('M16 128 L184 124 Q176 150 156 164 L48 164 Q26 150 16 128 Z'); shade(c,hull,rectP(0,120,200,50),-0.2,3.4,1.4); setInk(c,5); c.stroke(hull);
+    setInk(c,1.6); c.beginPath(); c.moveTo(22,138); c.lineTo(180,135); c.moveTo(30,150); c.lineTo(172,148); c.stroke();
+    setInk(c,2.5); for(let r=0;r<3;r++){ c.beginPath(); for(let x=0;x<=200;x+=4) c.lineTo(x,172+r*10+Math.sin(x*0.15+r*2)*3); c.stroke(); }
+  },
+  bell(c){
+    setInk(c,4); c.beginPath(); c.arc(100,24,9,Math.PI,0); c.stroke(); c.fillRect(84,26,32,10);
+    const b=new Path2D(); b.moveTo(70,62); b.quadraticCurveTo(100,30,130,62); b.bezierCurveTo(134,110,140,132,166,150); b.lineTo(34,150); b.bezierCurveTo(60,132,66,110,70,62); b.closePath();
+    c.fillStyle=P; c.fill(b); c.save(); c.clip(b); hatch(c,rectP(108,20,80,140),0.12,4.2,1.6); hatch(c,rectP(140,20,60,140),-0.5,4.2,1.2); c.restore();
+    setInk(c,5); c.stroke(b);
+    setInk(c,2.5); c.beginPath(); c.moveTo(67,78); c.quadraticCurveTo(100,70,133,78); c.moveTo(66,86); c.quadraticCurveTo(100,78,134,86); c.stroke();
+    c.fillStyle=I; c.beginPath(); c.roundRect(30,146,140,11,4); c.fill();
+    c.lineWidth=3; c.beginPath(); c.moveTo(100,157); c.lineTo(100,168); c.stroke(); c.beginPath(); c.arc(100,174,9,0,TAU); c.fill();
+    setInk(c,3); for(let k=0;k<3;k++){c.beginPath();c.arc(100,110,82+k*10,Math.PI*0.88,Math.PI*1.05);c.stroke();c.beginPath();c.arc(100,110,82+k*10,-Math.PI*0.05,Math.PI*0.12);c.stroke();}
+  },
+  clock(c){
+    setInk(c,5); c.beginPath(); c.arc(100,22,12,0,TAU); c.stroke(); c.fillRect(92,30,16,12);
+    const ring=new Path2D(); ring.arc(100,110,76,0,TAU); ring.arc(100,110,62,0,TAU);
+    c.fillStyle=P; c.fill(circP(100,110,76)); c.save(); c.clip(ring,'evenodd'); hatch(c,rectP(0,0,200,200),0.8,3.4,1.4); c.restore();
+    setInk(c,5); c.stroke(circP(100,110,76)); setInk(c,2.5); c.stroke(circP(100,110,62));
+    for(let k=0;k<60;k++){ const a=k/60*TAU, r1=k%5?57:50; setInk(c,k%5?1.2:3); c.beginPath(); c.moveTo(100+Math.cos(a)*r1,110+Math.sin(a)*r1); c.lineTo(100+Math.cos(a)*60,110+Math.sin(a)*60); c.stroke(); }
+    c.save(); c.translate(100,110);
+    setInk(c,4); c.beginPath(); c.moveTo(0,0); c.lineTo(Math.cos(-2.2)*30,Math.sin(-2.2)*30); c.stroke();
+    setInk(c,2.5); c.beginPath(); c.moveTo(0,0); c.lineTo(Math.cos(-0.4)*46,Math.sin(-0.4)*46); c.stroke();
+    c.fillStyle=I; c.beginPath(); c.arc(0,0,5,0,TAU); c.fill(); c.restore();
+    c.fillStyle=P; c.fill(circP(100,146,11)); setInk(c,1.6); c.stroke(circP(100,146,11)); c.beginPath(); c.moveTo(100,146); c.lineTo(104,139); c.stroke();
+  },
+  scissors(c){
+    setInk(c,4);
+    const b1=new Path2D('M98 96 L52 10 L60 8 L112 92 Z'), b2=new Path2D('M102 96 L148 10 L140 8 L88 92 Z');
+    shade(c,b1,rectP(40,0,40,100),0.6,3,1.2); c.stroke(b1); shade(c,b2,rectP(120,0,40,100),-0.6,3,1.2); c.stroke(b2);
+    c.lineWidth=7; c.beginPath(); c.moveTo(100,96); c.quadraticCurveTo(88,118,74,140); c.moveTo(100,96); c.quadraticCurveTo(112,118,126,140); c.stroke();
+    [[66,158],[134,158]].forEach(([x,y])=>{ setInk(c,7); c.beginPath(); c.ellipse(x,y,22,18,0,0,TAU); c.stroke(); });
+    c.fillStyle=I; c.beginPath(); c.arc(100,94,7,0,TAU); c.fill(); c.fillStyle=P; c.beginPath(); c.arc(100,94,2.5,0,TAU); c.fill();
+  },
+  hat(c){
+    setInk(c,3);
+    c.beginPath(); c.moveTo(126,50); c.bezierCurveTo(150,10,190,10,194,40); c.stroke();
+    c.lineWidth=1.3; for(let t=0.05;t<1;t+=0.05){ const x=126+(194-126)*t, y=50-34*Math.sin(t*Math.PI*0.9)-t*4; c.beginPath(); c.moveTo(x,y); c.lineTo(x+4,y-10); c.moveTo(x,y); c.lineTo(x+8,y+6); c.stroke(); }
+    const brim=new Path2D(); brim.ellipse(100,148,88,20,0,0,TAU); shade(c,brim,rectP(0,148,200,30),0.4,3.4,1.3); setInk(c,4); c.stroke(brim);
+    const crown=new Path2D('M50 148 L56 56 Q100 40 144 56 L150 148 Q100 160 50 148 Z'); shade(c,crown,rectP(116,40,40,120),0.1,3.6,1.5); setInk(c,5); c.stroke(crown);
+    c.fillStyle=I; c.beginPath(); c.moveTo(52,118); c.quadraticCurveTo(100,130,148,118); c.lineTo(149,138); c.quadraticCurveTo(100,150,51,138); c.fill();
+    c.strokeStyle=P; c.lineWidth=1.5; c.beginPath(); c.moveTo(60,128); c.quadraticCurveTo(100,138,140,128); c.stroke();
+  },
+  clog(c){
+    setInk(c,4);
+    const sole=new Path2D('M16 140 Q14 120 40 118 L176 116 Q194 118 190 140 L184 150 L120 150 L110 140 L70 140 L62 156 L22 156 Z');
+    c.fillStyle=P; c.fill(sole); c.save(); c.clip(sole); c.strokeStyle=I; c.lineWidth=1.3; for(let y=114;y<160;y+=4.5){ c.beginPath(); c.moveTo(0,y); for(let x=0;x<200;x+=10) c.lineTo(x,y+Math.sin(x*0.06+y)*1.8); c.stroke(); } c.restore();
+    setInk(c,5); c.stroke(sole);
+    c.fillStyle=I; c.fillRect(24,156,36,5); c.fillRect(122,150,60,5);
+    const up=new Path2D('M40 118 Q36 60 74 52 Q92 50 100 70 Q128 82 176 116 Z'); shade(c,up,rectP(30,40,160,90),-0.4,3.6,1.4); setInk(c,5); c.stroke(up);
+    setInk(c,2); c.beginPath(); for(let k=0;k<4;k++){ c.moveTo(98+k*12,72+k*9); c.lineTo(108+k*12,64+k*9); } c.stroke();
+    c.fillStyle=I; for(let x=46;x<170;x+=12){ c.beginPath(); c.arc(x,118-(x-46)*0.016,1.8,0,TAU); c.fill(); }
+  },
+  wheel(c){
+    setInk(c,9); c.stroke(circP(100,100,84));
+    setInk(c,3); c.stroke(circP(100,100,72));
+    const fel=new Path2D(); fel.arc(100,100,80,0,TAU); fel.arc(100,100,72,0,TAU); c.save(); c.clip(fel,'evenodd'); hatch(c,rectP(0,0,200,200),0.7,3,1.2); c.restore();
+    for(let k=0;k<6;k++){ const a=k/6*TAU+0.26; c.beginPath(); c.moveTo(100+Math.cos(a)*72,100+Math.sin(a)*72); c.lineTo(100+Math.cos(a)*80,100+Math.sin(a)*80); c.stroke(); }
+    for(let k=0;k<12;k++){ const a=k/12*TAU, pa=a+Math.PI/2;
+      const sp=new Path2D(); sp.moveTo(100+Math.cos(a)*18+Math.cos(pa)*4,100+Math.sin(a)*18+Math.sin(pa)*4); sp.lineTo(100+Math.cos(a)*72+Math.cos(pa)*3,100+Math.sin(a)*72+Math.sin(pa)*3); sp.lineTo(100+Math.cos(a)*72-Math.cos(pa)*3,100+Math.sin(a)*72-Math.sin(pa)*3); sp.lineTo(100+Math.cos(a)*18-Math.cos(pa)*4,100+Math.sin(a)*18-Math.sin(pa)*4); sp.closePath();
+      c.fillStyle=P; c.fill(sp); setInk(c,2.5); c.stroke(sp); }
+    const hub=circP(100,100,22); shade(c,hub,circP(112,112,22),0.6,3,1.2); setInk(c,4); c.stroke(hub);
+    c.fillStyle=I; c.beginPath(); c.arc(100,100,7,0,TAU); c.fill();
+  },
+  cottage(c){
+    setInk(c,4);
+    const wall=rectP(36,108,128,72); shade(c,wall,rectP(120,100,50,90),0.9,4,1.2); c.stroke(wall);
+    c.fillStyle=I; c.fillRect(88,134,24,46); c.fillStyle=P; c.beginPath(); c.arc(106,158,2,0,TAU); c.fill();
+    [[50,124],[128,124]].forEach(([x,y])=>{ const w=rectP(x,y,22,22); c.fillStyle=I; c.fill(w); c.strokeStyle=P; c.lineWidth=1.6; c.beginPath(); c.moveTo(x+11,y); c.lineTo(x+11,y+22); c.moveTo(x,y+11); c.lineTo(x+22,y+11); c.stroke(); });
+    const roof=new Path2D('M18 116 Q24 70 70 40 Q100 24 130 40 Q176 70 182 116 Q100 104 18 116 Z');
+    c.fillStyle=P; c.fill(roof); c.save(); c.clip(roof); c.strokeStyle=I; c.lineWidth=1.3;
+    for(let x=10;x<190;x+=4){ c.beginPath(); c.moveTo(x,20); c.lineTo(x+(x-100)*0.25,120); c.stroke(); } c.restore();
+    setInk(c,5); c.stroke(roof);
+    setInk(c,2.5); c.beginPath(); for(let x=64;x<=136;x+=8){ c.lineTo(x,(x/8)%2<1?44:52); } c.stroke();
+    const ch=rectP(140,26,16,30); c.fillStyle=P; c.fill(ch); setInk(c,3); c.stroke(ch);
+    setInk(c,2); c.beginPath(); c.moveTo(148,22); c.bezierCurveTo(160,6,140,4,156,-6); c.stroke();
+    setInk(c,3); c.beginPath(); c.moveTo(10,182); c.lineTo(190,182); c.stroke();
+  },
+  rope(c){
+    let path=[]; for(let t=0;t<5.2*TAU;t+=0.05){ const r=16+t*2.25; path.push([100+Math.cos(t)*r,104+Math.sin(t)*r*0.82]); }
+    path.reverse();
+    const draw=(lw,col)=>{ c.strokeStyle=col; c.lineWidth=lw; c.lineCap='round'; c.beginPath(); path.forEach(([x,y],k)=>k?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); };
+    draw(13,I); draw(8,P);
+    setInk(c,1.6); for(let k=0;k<path.length-1;k+=3){ const [x,y]=path[k], [x2,y2]=path[k+1]; const a=Math.atan2(y2-y,x2-x)+0.9; c.beginPath(); c.moveTo(x-Math.cos(a)*4,y-Math.sin(a)*4); c.lineTo(x+Math.cos(a)*4,y+Math.sin(a)*4); c.stroke(); }
+    setInk(c,9); c.beginPath(); c.moveTo(path[path.length-1][0],path[path.length-1][1]); c.stroke();
+    const [ex,ey]=path[0]; setInk(c,13); c.beginPath(); c.moveTo(ex,ey); c.quadraticCurveTo(ex+20,ey-60,ex-10,ey-80); c.stroke();
+    c.strokeStyle=P; c.lineWidth=8; c.beginPath(); c.moveTo(ex,ey); c.quadraticCurveTo(ex+20,ey-60,ex-10,ey-80); c.stroke();
+    setInk(c,1.4); for(let k=0;k<12;k++){ const x=ex-10+k*2, y=ey-80-((k%3)*3); c.beginPath(); c.moveTo(ex-10,ey-80); c.lineTo(x-6+k,y-10-k); c.stroke(); }
+  },
+  barrel(c){
+    const b=new Path2D('M46 24 Q100 12 154 24 Q176 100 154 176 Q100 188 46 176 Q24 100 46 24 Z');
+    c.fillStyle=P; c.fill(b); c.save(); c.clip(b); c.strokeStyle=I; c.lineWidth=2;
+    for(let k=-5;k<=5;k++){ const x=100+k*12; c.beginPath(); c.moveTo(x-k*2,10); c.quadraticCurveTo(x+k*4.5,100,x-k*2,190); c.stroke(); }
+    hatch(c,rectP(130,0,70,200),0.15,3.4,1.3); c.restore();
+    setInk(c,5); c.stroke(b);
+    [[38],[62],[138],[162]].forEach(([y])=>{ const w=y<100?(y-24)*0.9:(176-y)*0.9; c.fillStyle=I; c.beginPath(); c.moveTo(40-w*0.25,y-5); c.quadraticCurveTo(100,y-11-(y<100?0:-6),160+w*0.25,y-5); c.lineTo(160+w*0.25,y+5); c.quadraticCurveTo(100,y-1-(y<100?0:-6),40-w*0.25,y+5); c.fill(); });
+    c.fillStyle=I; c.beginPath(); c.arc(100,100,7,0,TAU); c.fill(); c.fillStyle=P; c.beginPath(); c.arc(100,100,3,0,TAU); c.fill();
+  },
+  axe(c){
+    setInk(c,3);
+    const log=new Path2D(); log.ellipse(100,168,84,20,0,0,TAU); shade(c,log,rectP(0,160,200,40),0.3,3.4,1.2); c.stroke(log);
+    const top=new Path2D(); top.ellipse(60,160,24,12,0,0,TAU); c.fillStyle=P; c.fill(top); c.stroke(top);
+    c.lineWidth=1.3; for(let r=4;r<24;r+=5){ c.beginPath(); c.ellipse(60,160,r,r*0.5,0,0,TAU); c.stroke(); }
+    setInk(c,7); c.beginPath(); c.moveTo(70,150); c.quadraticCurveTo(110,90,150,20); c.stroke();
+    c.strokeStyle=P; c.lineWidth=2; c.beginPath(); c.moveTo(74,144); c.quadraticCurveTo(112,88,148,26); c.stroke();
+    const head=new Path2D('M136 36 L176 30 Q192 52 184 78 L160 58 L130 52 Z'); c.fillStyle=I; c.fill(head);
+    c.strokeStyle=P; c.lineWidth=1.6; c.beginPath(); c.moveTo(178,38); c.quadraticCurveTo(186,56,180,72); c.stroke();
+    setInk(c,2); for(let k=0;k<5;k++){ c.beginPath(); c.moveTo(30+k*9,178); c.lineTo(22+k*12,190); c.stroke(); }
+  },
+  broom(c){
+    setInk(c,7); c.beginPath(); c.moveTo(170,10); c.lineTo(92,118); c.stroke();
+    c.strokeStyle=P; c.lineWidth=2; c.beginPath(); c.moveTo(168,14); c.lineTo(94,114); c.stroke();
+    setInk(c,1.6); const R=mulberry32(3);
+    for(let k=0;k<46;k++){ const a=Math.PI*0.62+(R()-0.5)*0.9, len=70+R()*30; const x0=96+R()*8-4, y0=112+R()*8-4; c.beginPath(); c.moveTo(x0,y0); c.quadraticCurveTo(x0+Math.cos(a)*len*0.5+R()*6,y0+Math.sin(a)*len*0.5,x0+Math.cos(a)*len,y0+Math.sin(a)*len); c.stroke(); }
+    setInk(c,6); [[0,0],[14,12]].forEach(([dx,dy])=>{ c.beginPath(); c.moveTo(80+dx-10,112+dy-4); c.lineTo(80+dx+18,112+dy+16); c.stroke(); });
+  },
+};
+
+function renderEmblem(name,size,ink,paper,seed){
+  const cv=document.createElement('canvas'); cv.width=cv.height=size;
+  const c=cv.getContext('2d'); c.scale(size/200,size/200);
+  I=ink; P=paper; EMBLEMS[name](c); I=INK; P=PAPER;
+  c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='destination-out';
+  const R=mulberry32(seed);
+  for(let k=0;k<size*size/90;k++){ c.globalAlpha=0.35+R()*0.65; c.beginPath(); c.arc(R()*size,R()*size,R()*size/260+0.3,0,TAU); c.fill(); }
+  c.globalAlpha=0.5; c.lineWidth=size/300;
+  for(let k=0;k<40;k++){ const x=R()*size,y=R()*size; c.beginPath(); c.moveTo(x,y); c.lineTo(x+(R()-.5)*size/12,y+(R()-.5)*size/40); c.stroke(); }
+  return cv;
+}
+
+/* ------------------------------------------------------------------ */
+/*  STATE & NAVIGATION                                                 */
+/* ------------------------------------------------------------------ */
+const NPADS=27, NFAM=9, NSLOT=18;
+const state={ fam:0, page:0, craft:-1 };
+const pages=f=>Math.max(1,Math.ceil(CRAFTS[f].length/NSLOT));
+const slotCraft=j=>CRAFTS[state.fam][state.page*NSLOT+j]||null;
+
+let lastPageTurn=0;
+function selectFamily(f, sound=true){
+  const now=performance.now(), same=(f===state.fam && state.craft<0);
+  if(same){
+    // already showing this materia: only turn the page (if it has more than one), never re-stamp the image
+    if(pages(f)>1 && now-lastPageTurn>600){ lastPageTurn=now; state.page=(state.page+1)%pages(f); schedulePanel(); }
+  } else {
+    if(f!==state.fam){ state.fam=f; state.page=0; }
+    state.craft=-1; schedulePanel(); spawnApparition(f, FAMILIES[f].emblem);
+  }
+  if(sound && audioReady && soundAllowed(f)) return playFamily(f);
+  return null;
+}
+function selectCraft(idx, sound=true, padIdx){
+  const list=CRAFTS[state.fam], pad=padIdx!=null?padIdx:NFAM+(idx%NSLOT);
+  if(idx<0||idx>=list.length){ if(audioReady && soundAllowed(pad)) thud(); return null; }
+  const cr=list[idx];
+  if(idx!==state.craft){ // a new craft: redraw the page and stamp its image
+    state.craft=idx; state.page=Math.floor(idx/NSLOT); schedulePanel(); spawnApparition(pad, cr.emblem, cr.st);
+  }
+  if(sound && audioReady && soundAllowed(pad)) return playCraft(cr, idx%NSLOT);
+  return null;
+}
+
+/* ---- HTML panel (redrawn at most once per frame) ---- */
+let panelDirty=false; const schedulePanel=()=>{ panelDirty=true; };
+const $=id=>document.getElementById(id);
+const embCtx=$('emb').getContext('2d');
+function drawEmb(name){ embCtx.clearRect(0,0,256,256); embCtx.drawImage(IMG[name].ink,0,0,256,256); }
+function renderQuote(Qt, F, familyView){
+  const fallback=!Qt; if(fallback) Qt=FAMQ[F.key];
+  const lines=Qt.q.split(' / ').join('<br>');
+  $('verse').innerHTML=`“${lines}”<span class="cite">— <a href="${Qt.url}" target="_blank" rel="noopener">${Qt.cite}</a>${Qt.note?` · <span class="ctx">${Qt.note}</span>`:''}</span>`
+    +(fallback&&!familyView?`<span class="fam">No old quotation about this craft is recorded here yet; these words speak for all the crafts of ${F.eng.toLowerCase()}.</span>`:'');
+}
+function renderPanel(){
+  const F=FAMILIES[state.fam], list=CRAFTS[state.fam], pg=pages(state.fam);
+  $('famName').innerHTML=`Materia ${['i','ii','iii','iv','v','vi','vii','viii','ix'][state.fam]} · <b>${F.latin}</b> · ${F.eng}`;
+  $('folio').textContent= pg>1 ? `folio ${state.page+1} of ${pg}` : '';
+  const cr=state.craft>=0?list[state.craft]:null;
+  if(cr){
+    drawEmb(cr.emblem);
+    $('name').textContent=cr.name;
+    const s=$('stamp'); s.className='stamp '+cr.st; s.textContent=STATUS[cr.st];
+    $('desc').textContent=cr.desc;
+    renderQuote(QUOTES[cr.name], F);
+    $('meta').innerHTML=`No. ${state.craft+1} of ${list.length} in ${F.latin} &nbsp;·&nbsp; <a href="https://heritagecrafts.org.uk/?s=${encodeURIComponent(cr.name.replace(/\s*\(.*\)/,''))}" target="_blank" rel="noopener">seek it at Heritage Crafts</a>`;
+  } else {
+    drawEmb(F.emblem);
+    $('name').textContent=F.latin;
+    const n={X:0,C:0,E:0}; list.forEach(c=>n[c.st]++);
+    const s=$('stamp'); s.className='stamp F'; s.textContent=F.eng;
+    $('desc').textContent=`${list.length} crafts of ${F.eng.toLowerCase()} stand on the Red List: ${n.C} critically endangered, ${n.E} endangered`+(n.X?`, and ${n.X} already extinct in the UK.`:'.')+(pg>1?` Touch this materia again to turn to the next folio.`:'');
+    renderQuote(FAMQ[F.key], F, true);
+    $('meta').innerHTML=`${TOTAL} crafts in nine materiae &nbsp;·&nbsp; touch an ars on the lower wheel`;
+  }
+  const ol=$('index'); ol.innerHTML='';
+  list.forEach((c,k)=>{
+    const li=document.createElement('li');
+    const onPage=Math.floor(k/NSLOT)===state.page;
+    li.className=(k===state.craft?'on ':'')+(onPage?'':'off');
+    li.innerHTML=`<span class="mk ${c.st}">${c.st==='X'?'†':'●'}</span>${c.name}`;
+    li.onclick=()=>{ const v=selectCraft(k); if(v&&v.held) setTimeout(()=>v.release(),900); };
+    ol.appendChild(li);
+  });
+  $('panel').scrollTop=0;
+}
+
+/* ------------------------------------------------------------------ */
+/*  CANVAS SCENE                                                       */
+/* ------------------------------------------------------------------ */
+const cv=$('c'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,paperLayer=null,frameLayer=null,wide=true;
+const IMG={};
+const held=new Array(NPADS).fill(0), glow=new Float32Array(NPADS);
+const apparitions=[], ripples=[], motes=[];
+let activity=0;
+
+function buildEmblems(){ let s=1; for(const n of Object.keys(EMBLEMS)) IMG[n]={ ink:renderEmblem(n,320,INK,PAPER,s++), red:renderEmblem(n,140,RED,'#f0d9b5',s++), grey:renderEmblem(n,140,'#6b5d4f','#e3d6bb',s++) }; }
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1, lowFx?1:2); W=innerWidth; H=innerHeight;
+  wide = W>900 && W/H>1;
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); ctx.setTransform(DPR,0,0,DPR,0,0);
+  buildPaper(); buildFrame();
+}
+function buildPaper(){
+  const L=document.createElement('canvas'); L.width=cv.width; L.height=cv.height; const c=L.getContext('2d');
+  c.fillStyle=PAPER; c.fillRect(0,0,L.width,L.height);
+  const nw=Math.ceil(L.width/2), nh=Math.ceil(L.height/2), n=document.createElement('canvas'); n.width=nw; n.height=nh;
+  const nc=n.getContext('2d'), id=nc.createImageData(nw,nh), d=id.data;
+  for(let i=0;i<d.length;i+=4){ const v=Math.random(); d[i]=90; d[i+1]=60; d[i+2]=30; d[i+3]=v*v*38; }
+  nc.putImageData(id,0,0); c.drawImage(n,0,0,L.width,L.height); c.scale(DPR,DPR);
+  for(let k=0;k<14;k++){ const x=rnd(0,W),y=rnd(0,H),r=rnd(40,260); const g=c.createRadialGradient(x,y,r*0.2,x,y,r); g.addColorStop(0,'rgba(140,100,50,0.07)'); g.addColorStop(0.85,'rgba(140,100,50,0.04)'); g.addColorStop(1,'rgba(120,80,40,0)'); c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,TAU); c.fill(); }
+  c.strokeStyle='rgba(120,90,50,0.045)'; c.lineWidth=1; for(let y=0;y<H;y+=7){ c.beginPath(); c.moveTo(0,y+Math.random()); c.lineTo(W,y+Math.random()); c.stroke(); }
+  drawLandscape(c);
+  const vg=c.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.75); vg.addColorStop(0,'rgba(80,50,20,0)'); vg.addColorStop(1,'rgba(80,50,20,0.38)');
+  c.fillStyle=vg; c.fillRect(0,0,W,H); paperLayer=L;
+}
+function drawLandscape(c){
+  const base=H*0.92, R=mulberry32(77), s=Math.min(W,H)/900;
+  c.save(); c.strokeStyle=INK; c.lineCap='round'; c.lineJoin='round';
+  [[base-H*0.06,0.0021,0.5],[base,0.0037,1]].forEach(([y0,f,str],li)=>{
+    const p=new Path2D(); p.moveTo(-10,H+10); for(let x=-10;x<=W+10;x+=8) p.lineTo(x,y0-(Math.sin(x*f+li*2+1)*0.5+Math.sin(x*f*2.3+2)*0.3+0.8)*H*0.045); p.lineTo(W+10,H+10); p.closePath();
+    c.fillStyle=PAPER; c.fill(p); c.save(); c.clip(p); c.globalAlpha=0.32*str+0.1; c.lineWidth=1;
+    // ploughed furrows
+    c.beginPath(); for(let y=y0-H*0.1;y<H;y+=li?5:6){ c.moveTo(0,y); for(let x=0;x<=W;x+=30) c.lineTo(x,y+Math.sin(x*0.01+y)*2); } c.stroke(); c.restore();
+    c.globalAlpha=0.55*str+0.2; c.lineWidth=2; c.stroke(p); c.globalAlpha=1;
+  });
+  // windmill on the far hill (to the left, clear of the panel)
+  const mx=W*0.08+60*s, my=base-H*0.1;
+  c.globalAlpha=0.6; c.lineWidth=1.6; c.fillStyle=PAPER;
+  c.beginPath(); c.moveTo(mx-16*s,my); c.lineTo(mx-10*s,my-60*s); c.lineTo(mx+10*s,my-60*s); c.lineTo(mx+16*s,my); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(mx-12*s,my-60*s); c.quadraticCurveTo(mx,my-74*s,mx+12*s,my-60*s); c.fill(); c.stroke();
+  for(let k=0;k<4;k++){ const a=k/4*TAU+0.4; c.save(); c.translate(mx,my-62*s); c.rotate(a); c.strokeRect(4*s,-5*s,48*s,10*s); c.beginPath(); c.moveTo(0,0); c.lineTo(52*s,0); for(let x=10;x<52;x+=8){ c.moveTo(x*s,-5*s); c.lineTo(x*s,5*s);} c.stroke(); c.restore(); }
+  // hedgerow trees and sheaves
+  c.globalAlpha=0.45;
+  for(let k=0;k<6;k++){ const x=W*(0.2+k*0.05)+R()*20, y=base-H*0.035-R()*H*0.02;
+    (function br(x,y,len,ang,w,d){const x2=x+Math.cos(ang)*len,y2=y+Math.sin(ang)*len;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();if(d>0){br(x2,y2,len*0.7,ang-0.45-R()*0.3,w*0.65,d-1);br(x2,y2,len*0.7,ang+0.45+R()*0.3,w*0.65,d-1);}})(x,y,16*s*1.5,-Math.PI/2,3,4); }
+  c.restore();
+}
+function buildFrame(){
+  const L=document.createElement('canvas'); L.width=cv.width; L.height=cv.height; const c=L.getContext('2d'); c.scale(DPR,DPR);
+  c.strokeStyle=INK; c.fillStyle=INK; const m=14;
+  c.lineWidth=5; c.strokeRect(m,m,W-2*m,H-2*m); c.lineWidth=1.5; c.strokeRect(m+9,m+9,W-2*m-18,H-2*m-18);
+  for(let x=m+20;x<W-m-14;x+=11){c.beginPath();c.arc(x,m+4.5,1.3,0,TAU);c.arc(x,H-m-4.5,1.3,0,TAU);c.fill();}
+  for(let y=m+20;y<H-m-14;y+=11){c.beginPath();c.arc(m+4.5,y,1.3,0,TAU);c.arc(W-m-4.5,y,1.3,0,TAU);c.fill();}
+  [[m,m],[W-m,m],[m,H-m],[W-m,H-m]].forEach(([x,y])=>{ c.fillStyle=PAPER; c.fillRect(x-16,y-16,32,32); c.lineWidth=3; c.strokeRect(x-16,y-16,32,32);
+    c.fillStyle=INK; for(let k=0;k<8;k++){const a=k/8*TAU; c.beginPath(); c.ellipse(x+Math.cos(a)*7,y+Math.sin(a)*7,5,2.2,a,0,TAU); c.fill();} c.fillStyle=PAPER; c.beginPath(); c.arc(x,y,3,0,TAU); c.fill(); });
+  const fs=Math.round(clamp(W/26,22,42)); c.font=`${fs}px "UnifrakturMaguntia", serif`; c.textAlign='center'; c.textBaseline='middle';
+  const tx=wide?wheelGeom().cx:W/2, tw=c.measureText('Artes Evanescentes').width+60, th=fs+16;
+  c.fillStyle=PAPER; c.fillRect(tx-tw/2,m-th/2+4,tw,th); c.lineWidth=2.5; c.strokeRect(tx-tw/2,m-th/2+4,tw,th); c.lineWidth=1; c.strokeRect(tx-tw/2+4,m-th/2+8,tw-8,th-8);
+  c.fillStyle=INK; c.fillText('Artes Evanescentes',tx,m+6); frameLayer=L;
+}
+
+/* wheel: pads 0–8 on the upper arc are the materiae, 9–26 the artes */
+function wheelGeom(){
+  if(wide){ const R=Math.min(W*0.25,H*0.36); return { cx:Math.min(W*0.31, (W-Math.min(W*0.37,540)-60)/2), cy:H*0.52, R, r0:R*0.40, r1:R*0.70, r2:R }; }
+  const R=Math.min(W*0.40,H*0.22); return { cx:W/2, cy:H*0.29, R, r0:R*0.40, r1:R*0.70, r2:R };
+}
+const padAngle=i=>(i-4)/NPADS*TAU-Math.PI/2;
+
+function spawnApparition(pad, emblem, st){
+  const now=performance.now();
+  ripples.push({ i:pad, t:now }); if(ripples.length>12) ripples.shift();
+  if(apparitions.some(A=>A.emblem===emblem && now-A.born<2500)) return; // that figure is already rising
+  const g=wheelGeom(), a=padAngle(pad), d=g.r2*rnd(1.15,1.5), m=Math.min(W,H)*0.08;
+  apparitions.push({ emblem, st, x:clamp(g.cx+Math.cos(a)*d,m,W-m), y:clamp(g.cy+Math.sin(a)*d,m+40,H-m),
+    vx:Math.cos(a)*rnd(4,9), vy:Math.sin(a)*rnd(3,7)-rnd(3,7), rot:rnd(-0.25,0.25), vr:rnd(-0.03,0.03),
+    size:Math.min(W,H)*rnd(0.13,0.2), born:performance.now(), life:rnd(8,12)*1000, flick:rnd(0,TAU) });
+  while(apparitions.length>(lowFx?6:14)) apparitions.shift();
+}
+for(let k=0;k<90;k++) motes.push({x:Math.random(),y:Math.random(),s:rnd(0.6,2),v:rnd(0.004,0.015),ph:rnd(0,TAU)});
+
+let lastT=performance.now(), frameMs=16, slowSince=0, lowFx=false;
+function goLowFx(){ lowFx=true; motes.length=30; resize(); }
+function frame(now){
+  const raw=now-lastT; frameMs=frameMs*0.92+raw*0.08;
+  if(!lowFx){ if(frameMs>28){ if(!slowSince) slowSince=now; else if(now-slowSince>1500) goLowFx(); } else slowSince=0; }
+  const dt=Math.min(0.05,raw/1000); lastT=now; activity*=Math.pow(0.6,dt);
+  let hc=0; for(let i=0;i<NPADS;i++){ if(held[i]) hc++; glow[i]+=((held[i]?1:0)-glow[i])*Math.min(1,dt*(held[i]?14:1.6)); }
+  if(audioReady) updateAmbience(clamp(activity*0.25+hc*0.12,0,1.5));
+  ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(paperLayer,0,0); ctx.setTransform(DPR,0,0,DPR,0,0);
+  // sawdust & chaff rising in the light
+  ctx.fillStyle='#5a4428';
+  for(const p of motes){ p.y-=p.v*dt; p.ph+=dt; if(p.y<-0.02){p.y=1.02;p.x=Math.random();} ctx.globalAlpha=0.18+p.s*0.1; ctx.fillRect((p.x+Math.sin(p.ph*0.5+p.s)*0.012)*W,p.y*H,p.s*1.4,p.s); }
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='multiply';
+  for(let k=apparitions.length-1;k>=0;k--){
+    const A=apparitions[k], age=(now-A.born)/A.life; if(age>=1){apparitions.splice(k,1);continue;}
+    A.x+=A.vx*dt; A.y+=A.vy*dt; A.rot+=A.vr*dt;
+    let al=age<0.06?age/0.06:Math.pow(1-(age-0.06)/0.94,1.6); al*=0.8+Math.sin(now*0.004+A.flick)*0.08;
+    if(A.st==='X') al*=0.45;
+    const s=A.size*(1+age*0.15), img=IMG[A.emblem].ink;
+    ctx.save(); ctx.translate(A.x,A.y); ctx.rotate(A.rot);
+    if(!lowFx){ ctx.globalAlpha=al*0.25; ctx.drawImage(img,-s/2+3+age*8,-s/2+2,s,s); } ctx.globalAlpha=al; ctx.drawImage(img,-s/2,-s/2,s,s); ctx.restore();
+  }
+  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  if(panelDirty){ panelDirty=false; renderPanel(); }
+  drawWheel(now);
+  ctx.drawImage(frameLayer,0,0,W,H);
+  requestAnimationFrame(frame);
+}
+
+function cellPath(cx,cy,ra,rb,a0,a1){ ctx.beginPath(); ctx.arc(cx,cy,rb,a0,a1); ctx.arc(cx,cy,ra,a1,a0,true); ctx.closePath(); }
+function drawWheel(now){
+  const g=wheelGeom(), {cx,cy,r0,r1,r2}=g, da=TAU/NPADS;
+  ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.strokeStyle=INK; ctx.globalAlpha=0.33; ctx.lineWidth=1; ctx.beginPath();
+  for(let k=0;k<180;k++){ const a=k/180*TAU+now*0.00002, len=(k%5===0?0.2:0.11)*r2; ctx.moveTo(cx+Math.cos(a)*(r2+8),cy+Math.sin(a)*(r2+8)); ctx.lineTo(cx+Math.cos(a)*(r2+8+len),cy+Math.sin(a)*(r2+8+len)); }
+  ctx.stroke(); ctx.globalAlpha=1;
+  ctx.fillStyle=PAPER; ctx.beginPath(); ctx.arc(cx,cy,r2,0,TAU); ctx.fill(); ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+  ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(cx,cy,r2-6,0,TAU); ctx.stroke();
+  // arc labels
+  const fs=Math.round(clamp(r2*0.075,12,18)); ctx.font=`600 ${fs}px "EB Garamond", Georgia, serif`; ctx.letterSpacing='2px'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  [['MATERIAE',4],['ARTES',17.5]].forEach(([t,i])=>{ const a=padAngle(i), rr=r2*1.1;
+    ctx.save(); ctx.translate(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr); let rot=a+Math.PI/2; if(Math.sin(a)>0.2) rot+=Math.PI; ctx.rotate(rot);
+    const tw=ctx.measureText(t).width+12; ctx.fillStyle=PAPER; ctx.fillRect(-tw/2,-fs*0.7,tw,fs*1.4); ctx.fillStyle=RED; ctx.fillText(t,0,1); ctx.restore(); });
+  const isz=(r2-r1)*0.74, ir=(r1+r2-7)/2;
+  for(let i=0;i<NPADS;i++){
+    const am=padAngle(i), a0=am-da/2, a1=am+da/2, gl=glow[i];
+    let emblem=null, st=null, sel=false;
+    if(i<NFAM){ emblem=FAMILIES[i].emblem; sel=(i===state.fam); }
+    else { const cr=slotCraft(i-NFAM); if(cr){ emblem=cr.emblem; st=cr.st; sel=(state.craft===state.page*NSLOT+i-NFAM); } }
+    cellPath(cx,cy,r1,r2-7,a0,a1);
+    if(i<NFAM){ ctx.fillStyle=sel?'rgba(154,42,23,0.85)':'rgba(120,90,50,0.16)'; ctx.fill(); }
+    else if(!emblem){ ctx.save(); ctx.clip(); ctx.strokeStyle=INK; ctx.globalAlpha=0.35; ctx.lineWidth=1; ctx.beginPath(); for(let k=-r2;k<r2;k+=4){ctx.moveTo(cx+k-r2,cy-r2);ctx.lineTo(cx+k+r2,cy+r2);} ctx.stroke(); ctx.restore(); cellPath(cx,cy,r1,r2-7,a0,a1); }
+    else { ctx.fillStyle= sel?'rgba(154,42,23,0.85)': st==='C'?'rgba(154,42,23,0.13)': st==='E'?'rgba(170,120,40,0.13)':'rgba(0,0,0,0)'; ctx.fill(); }
+    if(gl>0.02){ ctx.fillStyle=`rgba(154,42,23,${0.6*gl})`; ctx.fill(); }
+    ctx.lineWidth=2; ctx.strokeStyle=INK; ctx.stroke();
+    if(emblem){
+      const x=cx+Math.cos(am)*ir, y=cy+Math.sin(am)*ir;
+      const img = sel ? IMG[emblem].red : st==='X' ? IMG[emblem].grey : IMG[emblem].ink;
+      ctx.save(); if(sel){ ctx.fillStyle=PAPER; ctx.globalAlpha=0.9; ctx.beginPath(); ctx.arc(x,y,isz*0.52,0,TAU); ctx.fill(); ctx.globalAlpha=1; }
+      ctx.drawImage(img,x-isz/2,y-isz/2,isz,isz); ctx.restore();
+      if(st==='X'){ ctx.fillStyle=INK; ctx.font=`${Math.round(isz*0.32)}px serif`; ctx.fillText('†',x+isz*0.42,y-isz*0.36); }
+    }
+  }
+  // the dividing spokes between materiae and artes
+  ctx.strokeStyle=RED; ctx.lineWidth=4; [padAngle(-0.5),padAngle(8.5)].forEach(a=>{ ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0); ctx.lineTo(cx+Math.cos(a)*(r2+4),cy+Math.sin(a)*(r2+4)); ctx.stroke(); });
+  // inner ring
+  ctx.fillStyle=PAPER; ctx.beginPath(); ctx.arc(cx,cy,r1,0,TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r1,0,TAU); ctx.arc(cx,cy,r0,0,TAU,true); ctx.clip('evenodd');
+  ctx.strokeStyle=INK; ctx.globalAlpha=0.45; ctx.lineWidth=1; ctx.beginPath(); for(let k=-r1;k<r1;k+=4){ctx.moveTo(cx+k,cy-r1);ctx.lineTo(cx+k+r1*0.4,cy+r1);} ctx.stroke(); ctx.globalAlpha=1; ctx.restore();
+  for(let i=0;i<NPADS;i++){ const a=padAngle(i)-da/2; ctx.strokeStyle=INK; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0); ctx.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1); ctx.stroke();
+    if(glow[i]>0.02){ const b=padAngle(i); ctx.strokeStyle=`rgba(154,42,23,${glow[i]})`; ctx.lineWidth=2+glow[i]*5; ctx.beginPath(); ctx.moveTo(cx+Math.cos(b)*r0,cy+Math.sin(b)*r0); ctx.lineTo(cx+Math.cos(b)*r1,cy+Math.sin(b)*r1); ctx.stroke(); } }
+  ctx.strokeStyle=INK; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(cx,cy,r1,0,TAU); ctx.stroke();
+  for(let k=ripples.length-1;k>=0;k--){ const rp=ripples[k], age=(now-rp.t)/1400; if(age>1){ripples.splice(k,1);continue;}
+    const a=padAngle(rp.i), x=cx+Math.cos(a)*ir, y=cy+Math.sin(a)*ir; ctx.strokeStyle=RED; ctx.globalAlpha=(1-age)*0.8;
+    for(let j=0;j<3;j++){ ctx.lineWidth=2.5-j*0.6; ctx.beginPath(); ctx.arc(x,y,(r2-r1)*(0.3+age*1.6+j*0.25),0,TAU); ctx.stroke(); } ctx.globalAlpha=1; }
+  // hub
+  ctx.fillStyle=PAPER; ctx.beginPath(); ctx.arc(cx,cy,r0,0,TAU); ctx.fill();
+  const cr=state.craft>=0?CRAFTS[state.fam][state.craft]:null, hubE=cr?cr.emblem:FAMILIES[state.fam].emblem, hs=r0*1.45;
+  ctx.globalCompositeOperation='multiply'; ctx.globalAlpha=cr&&cr.st==='X'?0.5:1; ctx.drawImage(IMG[hubE].ink,cx-hs/2,cy-hs/2,hs,hs); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  ctx.strokeStyle=INK; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(cx,cy,r0,0,TAU); ctx.stroke(); ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(cx,cy,r0-6,0,TAU); ctx.stroke();
+  if(learn.on){
+    ctx.fillStyle='rgba(233,221,193,0.88)'; ctx.beginPath(); ctx.arc(cx,cy,r0-8,0,TAU); ctx.fill();
+    ctx.fillStyle=RED; ctx.font=`${Math.round(r0*0.2)}px "EB Garamond", Georgia, serif`; ctx.fillText('touch pad',cx,cy-r0*0.2);
+    ctx.font=`600 ${Math.round(r0*0.5)}px "EB Garamond", Georgia, serif`; ctx.fillText(String(learn.next+1),cx,cy+r0*0.22);
+    const a=padAngle(learn.next); ctx.strokeStyle=RED; ctx.lineWidth=3; ctx.globalAlpha=0.5+0.5*Math.sin(now*0.01);
+    ctx.beginPath(); ctx.arc(cx+Math.cos(a)*ir,cy+Math.sin(a)*ir,(r2-r1)*0.55,0,TAU); ctx.stroke(); ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ */
+/*  AUDIO                                                              */
+/* ------------------------------------------------------------------ */
+let AC=null, bus=null, revIn=null, audioReady=false, droneGain=null, windGain=null, droneFilter=null, ccTone=0.5;
+const MODES=[ {name:'Modus Dorius',steps:[0,2,3,5,7,9,10]}, {name:'Modus Mixolydius',steps:[0,2,4,5,7,9,10]}, {name:'Modus Aeolius',steps:[0,2,3,5,7,8,10]}, {name:'Modus Lydius',steps:[0,2,4,6,7,9,11]} ];
+let modeIdx=0;
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function noteFor(base,deg){ const st=MODES[modeIdx].steps; return mtof(base+Math.floor(deg/7)*12+st[deg%7]); }
+
+function makeIR(sec,decay){ const len=Math.floor(AC.sampleRate*sec), b=AC.createBuffer(2,len,AC.sampleRate);
+  for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); let y=0; for(let i=0;i<len;i++){ const t=i/len, k=0.85-0.75*t; y+=k*((Math.random()*2-1)-y); d[i]=y*Math.pow(1-t,decay)*(i<AC.sampleRate*0.012?i/(AC.sampleRate*0.012):1); } } return b; }
+function noiseBuf(sec){ const len=Math.floor(AC.sampleRate*sec), b=AC.createBuffer(1,len,AC.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; return b; }
+function panner(v){ if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=v;return p;} return AC.createGain(); }
+function osc(type,f){ const o=AC.createOscillator(); o.type=type; o.frequency.value=f; return o; }
+function gain(v){ const g=AC.createGain(); g.gain.value=v; return g; }
+function filt(type,f,q,gn){ const b=AC.createBiquadFilter(); b.type=type; b.frequency.value=f; if(q!=null) b.Q.value=q; if(gn!=null) b.gain.value=gn; return b; }
+
+function initAudio(){
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=AC.createDynamicsCompressor(); comp.threshold.value=-20; comp.ratio.value=3.5; comp.attack.value=0.02; comp.release.value=0.4;
+  const master=gain(0.9); master.connect(comp); comp.connect(AC.destination);
+  const rev=AC.createConvolver(); rev.buffer=makeIR(6,2.4); const revOut=gain(1.0); rev.connect(revOut); revOut.connect(master);
+  revIn=gain(1); revIn.connect(rev);
+  const dl=AC.createDelay(3); dl.delayTime.value=0.41; const fb=gain(0.36), dlf=filt('lowpass',1900); dl.connect(dlf); dlf.connect(fb); fb.connect(dl);
+  const dlOut=gain(0.5); dlf.connect(dlOut); dlOut.connect(revIn); dlOut.connect(master);
+  bus=gain(1); const dry=gain(0.55); bus.connect(dry); dry.connect(master); const toRev=gain(0.6); bus.connect(toRev); toRev.connect(revIn);
+  const toDl=gain(0.16); bus.connect(toDl); toDl.connect(dl);
+  startAmbience(); audioReady=true;
+}
+function startAmbience(){
+  const t=AC.currentTime;
+  droneGain=gain(0); droneGain.gain.linearRampToValueAtTime(0.07,t+8); droneFilter=filt('lowpass',480,1.4);
+  droneGain.connect(droneFilter); droneFilter.connect(bus);
+  const lfo=osc('sine',0.04), lg=gain(200); lfo.connect(lg); lg.connect(droneFilter.frequency); lfo.start();
+  const root=mtof(38);
+  [[1,0.5],[1.5,0.3],[2,0.2]].forEach(([r,a],k)=>[-5,5].forEach(dt=>{ const o=osc(k?'triangle':'sawtooth',root*r); o.detune.value=dt; const g=gain(a*(k?1:0.35)); o.connect(g); g.connect(droneGain); o.start(); }));
+  const n=AC.createBufferSource(); n.buffer=noiseBuf(5); n.loop=true; const bp=filt('bandpass',500,2);
+  const wl=osc('sine',0.06), wg=gain(300); wl.connect(wg); wg.connect(bp.frequency); wl.start();
+  windGain=gain(0); windGain.gain.linearRampToValueAtTime(0.035,t+10); n.connect(bp); bp.connect(windGain); windGain.connect(bus); n.start();
+  // the workshop, far off: a smith's hammer now and then, a clock
+  setInterval(()=>{ if(Math.random()<0.55){ const o=voiceOut('E',rnd(-0.8,0.8),0.25), f=mtof(pick([62,69,74]));
+    [0,0.42,0.84].forEach((d,k)=>{ if(Math.random()<0.85) anvil(f,0.5-k*0.1,o.node,AC.currentTime+d); }); setTimeout(()=>o.dispose(),6000); } }, 17000);
+}
+let lastAmb=0;
+function updateAmbience(e){ const t=AC.currentTime; if(t-lastAmb<0.1) return; lastAmb=t; droneGain.gain.setTargetAtTime(0.06+e*0.07,t,1.5); windGain.gain.setTargetAtTime(0.03+e*0.04,t,2); }
+
+/* status shapes every voice: extinct crafts sound as ghosts, critical ones waver */
+function voiceOut(st, pan, level=1){
+  const t=AC.currentTime, out=gain(0), pn=panner(pan), send=gain(st==='X'?1.1:st==='C'?0.45:0.15);
+  let tail=out;
+  if(st==='X'){ const lp=filt('lowpass',950,0.7), hp=filt('highpass',180); out.connect(hp); hp.connect(lp); tail=lp; out.gain.linearRampToValueAtTime(level*0.6,t+0.9); }
+  else out.gain.setValueAtTime(level,t);
+  tail.connect(pn); pn.connect(bus);
+  tail.connect(send); send.connect(revIn);
+  let lfo=null, lg=null;
+  if(st!=='E'){ lfo=osc('sine',st==='X'?0.18:0.43); lg=gain(st==='X'?22:11); lfo.connect(lg); lfo.start(t); }
+  return {
+    node:out,
+    wob(param){ if(lg) lg.connect(param); if(st==='X'){ param.setValueAtTime(param.value,AC.currentTime); param.linearRampToValueAtTime(param.value-45,AC.currentTime+5); } },
+    fadeOut(tau){ const t=AC.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value,t); out.gain.setTargetAtTime(0,t,tau); },
+    dispose(){ try{ if(lfo) lfo.stop(); out.disconnect(); }catch(e){} }
+  };
+}
+
+/* ---- the instruments of each materia ---- */
+function anvil(f,vel,dest,t0){ // Ferrum: struck steel
+  const t=t0||AC.currentTime;
+  [[1,1,1.4],[2.76,0.55,0.9],[5.4,0.35,0.5],[8.93,0.2,0.28],[0.5,0.25,0.7]].forEach(([r,a,d])=>{ const o=osc('sine',f*r), g=gain(0); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a*vel*0.22,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+d); o.connect(g); g.connect(dest); o.start(t); o.stop(t+d+0.05); });
+  const n=AC.createBufferSource(); n.buffer=noiseBuf(0.03); const hp=filt('highpass',3000), g=gain(0.0); g.gain.setValueAtTime(0.25*vel,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.03); n.connect(hp); hp.connect(g); g.connect(dest); n.start(t);
+}
+function woodBar(f,vel,dest){ // Lignum: tuned wooden bar
+  const t=AC.currentTime;
+  [[1,1,1.1],[3.93,0.32,0.25],[9.2,0.1,0.07],[2.0,0.08,0.4]].forEach(([r,a,d])=>{ const o=osc('sine',f*r), g=gain(0); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a*vel*0.35,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+d); o.connect(g); g.connect(dest); o.start(t); o.stop(t+d+0.05); });
+  const n=AC.createBufferSource(); n.buffer=noiseBuf(0.02); const bp=filt('bandpass',f*2.5,3), g=gain(0); g.gain.setValueAtTime(0.5*vel,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.02); n.connect(bp); bp.connect(g); g.connect(dest); n.start(t);
+}
+const ksCache=new Map();
+function ksCached(freq,dur,bright,t60mul){
+  const key=Math.round(freq*10)+'|'+t60mul+'|'+(bright>0.6?1:0);
+  let arr=ksCache.get(key); if(!arr){ arr=[]; ksCache.set(key,arr); if(ksCache.size>90) ksCache.delete(ksCache.keys().next().value); }
+  if(arr.length<2) arr.push(ksRender(freq,dur,bright>0.6?0.85:0.45,t60mul)); // two variants, so repeats aren't identical
+  return arr[Math.floor(Math.random()*arr.length)];
+}
+// render a materia's strings ahead of time, a few at a time, so the first touches don't stall
+let warmQ=[];
+function prewarm(f){
+  const F=FAMILIES[f]; if(F.voice!=='lute'&&F.voice!=='straw') return;
+  const t60=F.voice==='straw'?0.35:1; warmQ=[];
+  for(let d=0;d<NSLOT;d++){ const fr=noteFor(F.base,d); [1,1.0021].concat(fr<200?[2]:[]).forEach(r=>warmQ.push([fr*r,t60])); }
+  const step=()=>{ const job=warmQ.shift(); if(!job) return; ksCached(job[0],3.6*job[1],0.85,job[1]); setTimeout(step,25); }; step();
+}
+function ksRender(freq,dur,bright,t60mul=1){
+  const sr=AC.sampleRate, len=Math.floor(sr*dur), buf=AC.createBuffer(1,len,sr), out=buf.getChannelData(0);
+  const D=sr/freq-0.5, T60=clamp(3.2-Math.log2(freq/110)*0.8,1.2,3.4)*t60mul, rho=Math.pow(0.001,1/(freq*T60));
+  const eLen=Math.ceil(D)+2, exc=new Float32Array(eLen); let lp=0; const k=0.18+bright*0.5;
+  for(let n=0;n<eLen;n++){ lp+=k*((Math.random()*2-1)-lp); exc[n]=lp; }
+  const pp=Math.max(1,Math.round(D*0.17)); for(let n=eLen-1;n>=pp;n--) exc[n]-=exc[n-pp];
+  let mx=0; for(let n=0;n<eLen;n++) mx=Math.max(mx,Math.abs(exc[n])); for(let n=0;n<eLen;n++) exc[n]/=mx||1;
+  const Di=Math.floor(D), fr=D-Di;
+  for(let n=0;n<len;n++){ let fb=0; if(n-Di-2>=0){ const a=out[n-Di]*(1-fr)+out[n-Di-1]*fr, b=out[n-Di-1]*(1-fr)+out[n-Di-2]*fr; fb=rho*0.5*(a+b); } out[n]=(n<eLen?exc[n]*(1-n/eLen*0.3):0)+fb; }
+  return buf;
+}
+function plucked(f,vel,dest,V,{t60=1,bright=vel,body=true}={}){
+  const t=AC.currentTime, inp=gain(0.5);
+  let chain=inp;
+  if(body){ const b1=filt('peaking',110,1.4,6), b2=filt('peaking',260,1.8,4), hs=filt('highshelf',2600,null,-7), lp=filt('lowpass',3000+ccTone*3000+vel*1000); inp.connect(b1); b1.connect(b2); b2.connect(hs); hs.connect(lp); chain=lp; }
+  chain.connect(dest);
+  [[1,1,0],[1.0021,0.75,0.007]].concat(f<200?[[2,0.35,0.012]]:[]).forEach(([r,a,d])=>{ const s=AC.createBufferSource(); s.buffer=ksCached(f*r,3.6*t60,bright,t60); V.wob(s.detune); const g=gain(a); s.connect(g); g.connect(inp); s.start(t+d); });
+}
+function luteVoice(f,vel,dest,V){ // Textus: lute, with the clack of a shuttle
+  plucked(f,vel,dest,V);
+  const t=AC.currentTime; [0.0,0.07].forEach((d,k)=>{ const n=AC.createBufferSource(); n.buffer=noiseBuf(0.02); const bp=filt('bandpass',1800+k*500,4), g=gain(0); g.gain.setValueAtTime(0.18*vel,t+0.25+d); g.gain.exponentialRampToValueAtTime(0.001,t+0.27+d); n.connect(bp); bp.connect(g); g.connect(dest); n.start(t+0.25+d); });
+}
+function strawVoice(f,vel,dest,V){ // Vimen: dry, short plucks and a rustle of straw
+  plucked(f,vel,dest,V,{t60:0.35,bright:0.35,body:true});
+  const t=AC.currentTime, n=AC.createBufferSource(); n.buffer=noiseBuf(0.6); const bp=filt('bandpass',5200,0.9), g=gain(0);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.08*vel,t+0.12); g.gain.exponentialRampToValueAtTime(0.001,t+0.55); n.connect(bp); bp.connect(g); g.connect(dest); n.start(t);
+}
+function glassVoice(f,vel,dest,V){ // Vitrum: glass harmonica
+  const t=AC.currentTime, trem=osc('sine',5.2), tg=gain(0.12); trem.connect(tg); trem.start(t); trem.stop(t+6);
+  [[1,1,5],[2,0.18,3],[3,0.07,2],[5.33,0.05,0.4]].forEach(([r,a,d])=>{ const o=osc('sine',f*r); V.wob(o.detune); const g=gain(0); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a*vel*0.2,t+(r>5?0.004:0.18)); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    if(r===1) tg.connect(g.gain); o.connect(g); g.connect(dest); o.start(t); o.stop(t+d+0.1); });
+}
+function drumVoice(f,vel,dest,V){ // Corium: skin drum and a low hum of hide
+  const t=AC.currentTime, o=osc('sine',f*2.2), g=gain(0); o.frequency.exponentialRampToValueAtTime(f*0.95,t+0.09); V.wob(o.detune);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.5*vel,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7); o.connect(g); g.connect(dest); o.start(t); o.stop(t+0.8);
+  const h=osc('triangle',f*2), hg=gain(0), hl=filt('lowpass',700); V.wob(h.detune); hg.gain.setValueAtTime(0,t); hg.gain.linearRampToValueAtTime(0.12*vel,t+0.05); hg.gain.exponentialRampToValueAtTime(0.0001,t+2.2); h.connect(hl); hl.connect(hg); hg.connect(dest); h.start(t); h.stop(t+2.3);
+  const n=AC.createBufferSource(); n.buffer=noiseBuf(0.08); const lp=filt('lowpass',900), ng=gain(0); ng.gain.setValueAtTime(0.4*vel,t); ng.gain.exponentialRampToValueAtTime(0.001,t+0.08); n.connect(lp); lp.connect(ng); ng.connect(dest); n.start(t);
+}
+function sustained(kind,f,vel,dest,V){ // Charta: breathy flute · Musica: bowed viol · Mare: hurdy-gurdy
+  const t=AC.currentTime, env=gain(0), nodes=[];
+  const att=kind==='flute'?0.25:kind==='viol'?0.3:0.12;
+  env.gain.setValueAtTime(0,t); env.gain.linearRampToValueAtTime(vel,t+att); env.connect(dest);
+  const vib=osc('sine',5+Math.random()), vd=gain(0); vd.gain.linearRampToValueAtTime(kind==='hurdy'?3:10,t+1.2); vib.connect(vd); nodes.push(vib);
+  if(kind==='flute'){
+    const o=osc('sine',f); vd.connect(o.detune); V.wob(o.detune); const og=gain(0.16); o.connect(og); og.connect(env); nodes.push(o);
+    const o2=osc('sine',f*2); const o2g=gain(0.03); o2.connect(o2g); o2g.connect(env); nodes.push(o2);
+    const n=AC.createBufferSource(); n.buffer=noiseBuf(3); n.loop=true; const bp=filt('bandpass',f,35), ng=gain(0.9); n.connect(bp); bp.connect(ng); ng.connect(env); nodes.push(n);
+    const br=filt('highpass',3000), bg=gain(0.015); n.connect(br); br.connect(bg); bg.connect(env);
+  } else if(kind==='viol'){
+    const pre=gain(0.11), b1=filt('peaking',280,1.5,7), b2=filt('peaking',1000,2,5), b3=filt('peaking',2600,2,3), lp=filt('lowpass',3200+ccTone*2000);
+    pre.connect(b1); b1.connect(b2); b2.connect(b3); b3.connect(lp); lp.connect(env);
+    [-4,4].forEach(d=>{ const o=osc('sawtooth',f); o.detune.value=d; vd.connect(o.detune); V.wob(o.detune); o.connect(pre); nodes.push(o); });
+  } else {
+    const pre=gain(0.07), lp=filt('lowpass',1700+ccTone*1500,1.2), bz=filt('peaking',1200,4,6); pre.connect(bz); bz.connect(lp); lp.connect(env);
+    [[f,1],[f/2,0.8],[f*0.75,0.5]].forEach(([fr,a],k)=>{ const o=osc('sawtooth',fr); if(!k){ vd.connect(o.detune); } V.wob(o.detune); const g=gain(a); o.connect(g); g.connect(pre); nodes.push(o); });
+    // the wheel's rasp
+    const n=AC.createBufferSource(); n.buffer=noiseBuf(3); n.loop=true; const nb=filt('bandpass',f*4,6), ng=gain(0.05); n.connect(nb); nb.connect(ng); ng.connect(env); nodes.push(n);
+  }
+  nodes.forEach(n=>n.start(t));
+  let done=false;
+  const v={ held:true, release(){ if(done) return; done=true; const t=AC.currentTime; env.gain.cancelScheduledValues(t); env.gain.setValueAtTime(env.gain.value,t); env.gain.setTargetAtTime(0,t,0.35); nodes.forEach(n=>{try{n.stop(t+2.5);}catch(e){}}); setTimeout(()=>V.dispose(),3500); } };
+  setTimeout(()=>v.release(),20000);
+  return v;
+}
+function thud(){ const V=voiceOut('E',0,0.6); woodBar(mtof(38),0.4,V.node); setTimeout(()=>V.dispose(),2500); }
+
+const voices=new Array(NPADS).fill(null);
+const MAX_VOICES=12, PAD_GAP=220, BURST=5, REFILL=7; // at most ~7 new sounds a second, 5 in a burst
+const lastSound=new Float64Array(NPADS); let tokens=BURST, tokenT=0, liveVoices=0;
+function soundAllowed(pad){
+  const now=performance.now();
+  tokens=Math.min(BURST,tokens+(now-tokenT)/1000*REFILL); tokenT=now;
+  if(now-lastSound[pad]<PAD_GAP || tokens<1 || liveVoices>=MAX_VOICES) return false;
+  tokens-=1; lastSound[pad]=now; return true;
+}
+function play(fam,deg,st,vel,pan){
+  const F=FAMILIES[fam], f=noteFor(F.base,deg), V=voiceOut(st,pan);
+  liveVoices++; let counted=true; const uncount=()=>{ if(counted){ counted=false; liveVoices--; } };
+  const d0=V.dispose; V.dispose=()=>{ uncount(); d0(); };
+  const oneShot=(fn)=>{ fn(f,vel,V.node,V); setTimeout(uncount,1800); setTimeout(()=>V.dispose(),9000); return { held:false, release(){} }; };
+  switch(F.voice){
+    case 'anvil': return oneShot((f,v,d)=>anvil(f,v,d));
+    case 'wood':  return oneShot(woodBar);
+    case 'lute':  return oneShot(luteVoice);
+    case 'straw': return oneShot(strawVoice);
+    case 'glass': return oneShot(glassVoice);
+    case 'drum':  return oneShot(drumVoice);
+    case 'flute': return sustained('flute',f,vel,V.node,V);
+    case 'viol':  return sustained('viol',f,vel,V.node,V);
+    case 'hurdy': return sustained('hurdy',f,vel,V.node,V);
+  }
+}
+function playFamily(f){ const v=play(f,0,'E',0.8,Math.cos(padAngle(f))*0.6); if(!v.held && liveVoices<MAX_VOICES-2){ setTimeout(()=>play(f,4,'E',0.5,-Math.cos(padAngle(f))*0.4),140); } prewarm(f); return v; }
+function playCraft(cr,slot){ return play(cr.fam,slot,cr.st,0.85,Math.cos(padAngle(NFAM+slot))*0.7); }
+
+/* ------------------------------------------------------------------ */
+/*  PADS, MIDI, KEYS, POINTER                                          */
+/* ------------------------------------------------------------------ */
+const lastOn=new Float64Array(NPADS);
+function padOn(i,vel=0.85){
+  if(i<0||i>=NPADS) return;
+  const now=performance.now(); if(now-lastOn[i]<80) return; lastOn[i]=now; // contact bounce
+  held[i]++; activity+=1;
+  const v = i<NFAM ? selectFamily(i) : selectCraft(state.page*NSLOT+(i-NFAM), true, i);
+  if(v){ if(voices[i]) voices[i].release(); voices[i]=v; }
+}
+function padOff(i){ if(i<0||i>=NPADS||!held[i]) return; held[i]--; if(!held[i]&&voices[i]&&voices[i].held){ voices[i].release(); voices[i]=null; } }
+
+// SPOKE's default firmware sends this descending pentatonic run, one note per pad, in pin order
+const SPOKE_DEFAULT=[98,96,93,91,88,86,84,81,79,76,74,72,69,67,64,62,60,57,55,52,50,48,45,43,40,38,36];
+const MAPKEY='artesEvanescentes.padMap.v1';
+let noteMap={}; try{ noteMap=JSON.parse(localStorage.getItem(MAPKEY)||'{}'); }catch(e){ noteMap={}; }
+const learn={on:false,next:0};
+const saveMap=()=>{ try{ localStorage.setItem(MAPKEY,JSON.stringify(noteMap)); }catch(e){} };
+function noteToPad(note){
+  if(learn.on){ for(const k in noteMap) if(noteMap[k]===learn.next) delete noteMap[k]; noteMap[note]=learn.next++; if(learn.next>=NPADS) learn.on=false; saveMap(); updateHud(); return noteMap[note]; }
+  if(noteMap[note]!==undefined) return noteMap[note];
+  const d=SPOKE_DEFAULT.indexOf(note); if(d>=0) return d;
+  const used=new Set(Object.values(noteMap)); for(let p=0;p<NPADS;p++) if(!used.has(p)){ noteMap[note]=p; saveMap(); return p; }
+  return ((note%NPADS)+NPADS)%NPADS;
+}
+let midiStatus='MIDI not yet asked';
+async function initMIDI(){
+  if(!navigator.requestMIDIAccess){ midiStatus='This browser has no Web MIDI (try Chrome or Edge)'; updateHud(); return; }
+  try{ const access=await navigator.requestMIDIAccess({sysex:false});
+    const bind=()=>{ const names=[]; access.inputs.forEach(inp=>{ inp.onmidimessage=onMIDI; names.push(inp.name||'MIDI device'); }); midiStatus=names.length?'Listening to '+names.join(', '):'No MIDI device found, plug in thy SPOKE'; updateHud(); };
+    bind(); access.onstatechange=bind;
+  }catch(e){ midiStatus='MIDI access refused'; updateHud(); }
+}
+const activeNotes=new Map();
+function onMIDI(ev){
+  const [st,d1,d2]=ev.data, type=st&0xf0;
+  if(type===0x90&&d2>0){ const p=noteToPad(d1); activeNotes.set(d1,p); padOn(p,d2/127); }
+  else if(type===0x80||(type===0x90&&d2===0)){ const p=activeNotes.has(d1)?activeNotes.get(d1):noteMap[d1]; activeNotes.delete(d1); if(p!==undefined) padOff(p); }
+  else if(type===0xB0){ ccTone=d2/127; if(droneFilter) droneFilter.frequency.setTargetAtTime(250+ccTone*900,AC.currentTime,0.3); }
+}
+
+const KEYS='123456789qwertyuiopasdfghjk'; // 9 materiae, 18 artes
+const keyDown=new Set();
+function tap(i){ padOn(i); setTimeout(()=>padOff(i),700); }
+window.addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey) return; const k=e.key.toLowerCase(); const cmd=e.shiftKey||!KEYS.includes(k);
+  if(k==='arrowright'||k==='arrowleft'){ e.preventDefault(); const n=CRAFTS[state.fam].length; const idx=state.craft<0?(k==='arrowright'?0:n-1):(state.craft+(k==='arrowright'?1:-1)+n)%n; const p=NFAM+(idx%NSLOT); state.page=Math.floor(idx/NSLOT); held[p]++; const v=selectCraft(idx,true,p); setTimeout(()=>{held[p]=Math.max(0,held[p]-1); if(v&&v.held) v.release();},700); return; }
+  if(k==='arrowdown'||k==='arrowup'){ e.preventDefault(); tap((state.fam+(k==='arrowdown'?1:NFAM-1))%NFAM); return; }
+  if(k==='m'){ modeIdx=(modeIdx+1)%MODES.length; updateHud(); return; }
+  if(k==='l'){ learn.on=!learn.on; learn.next=0; updateHud(); return; }
+  if(cmd&&k==='r'){ noteMap={}; saveMap(); learn.on=false; updateHud(); return; }
+  if(cmd&&k==='h'){ document.body.classList.toggle('hide-ui'); return; }
+  if(cmd&&k==='f'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); return; }
+  const i=KEYS.indexOf(k); if(i<0||keyDown.has(k)) return; keyDown.add(k); padOn(i);
+});
+window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(), i=KEYS.indexOf(k); if(i>=0&&keyDown.has(k)){ keyDown.delete(k); padOff(i); } });
+window.addEventListener('blur',()=>{ keyDown.forEach(k=>padOff(KEYS.indexOf(k))); keyDown.clear(); });
+
+const pointers=new Map();
+function hitPad(x,y){
+  const g=wheelGeom(), dx=x-g.cx, dy=y-g.cy, r=Math.hypot(dx,dy); if(r<g.r1*0.9||r>g.r2*1.06) return -1;
+  let a=Math.atan2(dy,dx)+Math.PI/2+TAU/NPADS*4.5; a=((a%TAU)+TAU)%TAU; return Math.floor(a/TAU*NPADS)%NPADS;
+}
+cv.addEventListener('pointerdown',e=>{ const i=hitPad(e.clientX,e.clientY); if(i<0) return; cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId,i); padOn(i); });
+const endPtr=e=>{ if(pointers.has(e.pointerId)){ padOff(pointers.get(e.pointerId)); pointers.delete(e.pointerId); } };
+cv.addEventListener('pointerup',endPtr); cv.addEventListener('pointercancel',endPtr);
+
+function updateHud(){
+  $('hud').innerHTML=`${midiStatus}<br><span class="k">${MODES[modeIdx].name}</span> · ${learn.on?`<span class="k">learning: touch pad ${learn.next+1} of 27</span>`:'M mode · L learn pads · ⇧R reset · ⇧H hide · ⇧F fullscreen'}`;
+}
+
+async function boot(){
+  try{ await Promise.race([ Promise.all([document.fonts.load('40px "UnifrakturMaguntia"'),document.fonts.load('20px "EB Garamond"'),document.fonts.load('600 20px "EB Garamond"'),document.fonts.load('italic 20px "EB Garamond"')]), new Promise(r=>setTimeout(r,2500)) ]); }catch(e){}
+  buildEmblems(); resize(); renderPanel(); updateHud();
+  addEventListener('resize',resize); requestAnimationFrame(frame);
+}
+$('enter').addEventListener('click',()=>{ initAudio(); initMIDI(); $('intro').classList.add('gone'); });
+boot();
+</script>
+</body>
+</html>
