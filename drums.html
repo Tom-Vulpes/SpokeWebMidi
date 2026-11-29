@@ -53,6 +53,118 @@
             border-color: rgba(255, 255, 255, 0.4);
         }
         
+        .ui {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* ---------- Mapping panel ---------- */
+        .map-panel {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            width: 320px;
+            max-height: calc(100vh - 60px);
+            overflow-y: auto;
+            z-index: 100;
+            background: rgba(20, 20, 30, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            padding: 18px;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: none;
+        }
+        .map-panel.open { display: block; }
+
+        .map-panel h2 {
+            font-size: 0.85em;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .map-status {
+            font-size: 0.8em;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 4px;
+            min-height: 1.2em;
+        }
+        .map-status.learning { color: #2ed573; }
+        .map-last {
+            font-size: 0.75em;
+            color: rgba(255, 255, 255, 0.4);
+            margin-bottom: 14px;
+        }
+
+        .map-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .map-panel button {
+            padding: 7px 10px;
+            font-size: 0.65em;
+            letter-spacing: 1px;
+            border-radius: 6px;
+        }
+
+        .map-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            margin-bottom: 4px;
+        }
+        .map-row.target {
+            border-color: #2ed573;
+            background: rgba(46, 213, 115, 0.1);
+        }
+        .map-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .map-label {
+            width: 26px;
+            font-weight: bold;
+            font-size: 0.85em;
+        }
+        .map-notes {
+            flex: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            min-height: 20px;
+            align-items: center;
+        }
+        .map-chip {
+            font-size: 0.7em;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            padding: 2px 4px 2px 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .map-chip span {
+            cursor: pointer;
+            opacity: 0.5;
+            padding: 0 2px;
+        }
+        .map-chip span:hover { opacity: 1; }
+        .map-empty {
+            font-size: 0.7em;
+            color: rgba(255, 255, 255, 0.3);
+        }
+        .map-row button { padding: 5px 8px; }
+
         .loading {
             position: fixed;
             top: 50%;
@@ -69,7 +181,20 @@
     <canvas id="canvas"></canvas>
     
     <div class="ui">
+        <button id="toggleMap">Mapping</button>
         <button id="connectMidi">Connect MIDI</button>
+    </div>
+
+    <div class="map-panel" id="mapPanel">
+        <h2>MIDI Mapping</h2>
+        <div class="map-status" id="mapStatus">Click Learn on a pad, then hit a pad on your SPOKE.</div>
+        <div class="map-last" id="mapLast">Last note: —</div>
+        <div class="map-actions">
+            <button id="learnAll">Learn All</button>
+            <button id="resetMap">Reset</button>
+            <button id="copyMap">Copy JSON</button>
+        </div>
+        <div id="mapRows"></div>
     </div>
     
     <div class="loading" id="loading">Loading...</div>
@@ -82,11 +207,50 @@
             samplesFolder: 'drums'
         };
         
-        const MIDI_MAP = {
+        // Default note -> sample mapping (used until you learn your own)
+        const DEFAULT_MIDI_MAP = {
             57: 1, 60: 2,  // Cymbals
             62: 3, 64: 4, 67: 5, 69: 6,  // Bass
             72: 7, 74: 8, 76: 9  // Snares
         };
+        const MAP_STORAGE_KEY = 'spokeDrums.midiMap';
+
+        function loadMidiMap() {
+            try {
+                const saved = localStorage.getItem(MAP_STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    const map = {};
+                    for (const [note, sample] of Object.entries(parsed)) {
+                        map[Number(note)] = Number(sample);
+                    }
+                    return map;
+                }
+            } catch (e) {}
+            return { ...DEFAULT_MIDI_MAP };
+        }
+
+        function saveMidiMap() {
+            try { localStorage.setItem(MAP_STORAGE_KEY, JSON.stringify(MIDI_MAP)); } catch (e) {}
+        }
+
+        let MIDI_MAP = loadMidiMap();
+
+        const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        function noteName(n) {
+            return `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+        }
+        function notesForSample(sampleNumber) {
+            return Object.keys(MIDI_MAP)
+                .map(Number)
+                .filter(n => MIDI_MAP[n] === sampleNumber)
+                .sort((a, b) => a - b);
+        }
+
+        // Learn state
+        let learnTarget = null;   // sample number waiting for a note
+        let learnAppend = false;  // true = add note, false = replace pad's notes
+        let learnQueue = [];      // remaining pads for "Learn All"
         
         let audioContext, masterGain;
         const samples = new Map();
@@ -240,6 +404,26 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(this.label, this.x, this.y);
+
+                // Mapped notes
+                const notes = notesForSample(this.sampleNumber);
+                ctx.font = '11px Arial';
+                ctx.fillStyle = notes.length ? `${this.color}99` : '#ffffff44';
+                ctx.fillText(notes.length ? notes.map(noteName).join(' ') : 'unmapped', this.x, this.y + 20);
+
+                // Learning indicator
+                if (learnTarget === this.sampleNumber) {
+                    const t = Date.now() / 200;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+                    ctx.setLineDash([8, 6]);
+                    ctx.lineDashOffset = -t * 4;
+                    ctx.strokeStyle = '#2ed573';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
             
             trigger() {
@@ -390,25 +574,145 @@
             const command = status & 0xf0;
             
             if (command === 0x90 && velocity > 0) {
+                document.getElementById('mapLast').textContent =
+                    `Last note: ${noteName(midiNote)} (${midiNote}) · vel ${velocity}`;
+
+                if (learnTarget !== null) {
+                    assignNote(midiNote, learnTarget);
+                    return;
+                }
+
                 const sampleNumber = MIDI_MAP[midiNote];
                 if (sampleNumber) {
                     playSample(sampleNumber, velocity);
                 }
             }
         }
-        
+
+        // ---------- Learn / mapping logic ----------
+        function assignNote(midiNote, sampleNumber) {
+            // Replace mode: clear this pad's existing notes first
+            if (!learnAppend) {
+                notesForSample(sampleNumber).forEach(n => delete MIDI_MAP[n]);
+            }
+            // A note can only drive one pad, so this also steals it from any other pad
+            MIDI_MAP[midiNote] = sampleNumber;
+            saveMidiMap();
+
+            const pad = pads.find(p => p.sampleNumber === sampleNumber);
+            if (samples.has(sampleNumber)) {
+                playSample(sampleNumber, 100);
+            } else if (pad) {
+                pad.trigger();
+            }
+
+            setStatus(`${noteName(midiNote)} → ${pad ? pad.label : sampleNumber}`);
+
+            // Move on to the next pad in Learn All, otherwise stop
+            if (learnQueue.length) {
+                startLearn(learnQueue.shift(), false, true);
+            } else {
+                learnTarget = null;
+                renderMapRows();
+            }
+        }
+
+        function startLearn(sampleNumber, append = false, fromQueue = false) {
+            if (!fromQueue) learnQueue = [];
+            learnTarget = sampleNumber;
+            learnAppend = append;
+            if (!midiAccess) connectMIDI();
+            const pad = pads.find(p => p.sampleNumber === sampleNumber);
+            const prefix = learnQueue.length || fromQueue ? `Learn All (${9 - learnQueue.length}/9): ` : '';
+            setStatus(`${prefix}Hit the SPOKE pad for ${pad ? pad.label : sampleNumber}${append ? ' (adding)' : ''}… Esc to cancel`, true);
+            renderMapRows();
+        }
+
+        function cancelLearn() {
+            learnTarget = null;
+            learnQueue = [];
+            setStatus('Learning cancelled.');
+            renderMapRows();
+        }
+
+        function setStatus(text, learning = false) {
+            const el = document.getElementById('mapStatus');
+            el.textContent = text;
+            el.classList.toggle('learning', learning);
+        }
+
+        function renderMapRows() {
+            const container = document.getElementById('mapRows');
+            container.innerHTML = '';
+
+            pads.forEach(pad => {
+                const row = document.createElement('div');
+                row.className = 'map-row' + (learnTarget === pad.sampleNumber ? ' target' : '');
+
+                const dot = document.createElement('div');
+                dot.className = 'map-dot';
+                dot.style.background = pad.color;
+
+                const label = document.createElement('div');
+                label.className = 'map-label';
+                label.textContent = pad.label;
+                label.style.color = pad.color;
+
+                const notesEl = document.createElement('div');
+                notesEl.className = 'map-notes';
+                const notes = notesForSample(pad.sampleNumber);
+                if (notes.length === 0) {
+                    notesEl.innerHTML = '<span class="map-empty">unmapped</span>';
+                }
+                notes.forEach(n => {
+                    const chip = document.createElement('div');
+                    chip.className = 'map-chip';
+                    chip.textContent = `${noteName(n)} (${n})`;
+                    const x = document.createElement('span');
+                    x.textContent = '×';
+                    x.title = 'Remove';
+                    x.onclick = () => {
+                        delete MIDI_MAP[n];
+                        saveMidiMap();
+                        renderMapRows();
+                    };
+                    chip.appendChild(x);
+                    notesEl.appendChild(chip);
+                });
+
+                const learnBtn = document.createElement('button');
+                learnBtn.textContent = learnTarget === pad.sampleNumber ? '…' : 'Learn';
+                learnBtn.title = 'Replace this pad\'s notes with the next one you hit';
+                learnBtn.onclick = () => learnTarget === pad.sampleNumber ? cancelLearn() : startLearn(pad.sampleNumber, false);
+
+                const addBtn = document.createElement('button');
+                addBtn.textContent = '+';
+                addBtn.title = 'Add another note to this pad';
+                addBtn.onclick = () => startLearn(pad.sampleNumber, true);
+
+                row.append(dot, label, notesEl, learnBtn, addBtn);
+                container.appendChild(row);
+            });
+        }
+
+        function attachInputs() {
+            if (!midiAccess) return 0;
+            const inputs = Array.from(midiAccess.inputs.values());
+            inputs.forEach(input => input.onmidimessage = handleMIDIMessage);
+            return inputs.length;
+        }
+
         async function connectMIDI() {
             try {
                 midiAccess = await navigator.requestMIDIAccess();
-                const inputs = Array.from(midiAccess.inputs.values());
-                
-                if (inputs.length === 0) {
+                // Pick up the SPOKE if it's plugged in after connecting
+                midiAccess.onstatechange = attachInputs;
+
+                if (attachInputs() === 0) {
                     alert('No MIDI devices found.');
                     return;
                 }
-                
-                inputs.forEach(input => input.onmidimessage = handleMIDIMessage);
-                
+
                 document.getElementById('connectMidi').textContent = 'MIDI Connected';
                 document.getElementById('connectMidi').style.background = 'rgba(46, 213, 115, 0.2)';
                 document.getElementById('connectMidi').style.borderColor = 'rgba(46, 213, 115, 0.5)';
@@ -459,14 +763,54 @@
             const y = e.clientY - rect.top;
             
             pads.forEach(pad => {
-                if (pad.containsPoint(x, y) && samples.has(pad.sampleNumber)) {
+                if (!pad.containsPoint(x, y)) return;
+                // While learning, clicking a pad on screen switches which pad you're learning
+                if (learnTarget !== null) {
+                    startLearn(pad.sampleNumber, learnAppend);
+                } else if (samples.has(pad.sampleNumber)) {
                     playSample(pad.sampleNumber, 100);
                 }
             });
         });
+
+        // Mapping panel controls
+        document.getElementById('toggleMap').addEventListener('click', () => {
+            const panel = document.getElementById('mapPanel');
+            panel.classList.toggle('open');
+            if (!panel.classList.contains('open') && learnTarget !== null) cancelLearn();
+        });
+
+        document.getElementById('learnAll').addEventListener('click', () => {
+            learnQueue = pads.map(p => p.sampleNumber);
+            startLearn(learnQueue.shift(), false, true);
+        });
+
+        document.getElementById('resetMap').addEventListener('click', () => {
+            MIDI_MAP = { ...DEFAULT_MIDI_MAP };
+            saveMidiMap();
+            learnTarget = null;
+            learnQueue = [];
+            setStatus('Reset to default mapping.');
+            renderMapRows();
+        });
+
+        document.getElementById('copyMap').addEventListener('click', async () => {
+            const json = JSON.stringify(MIDI_MAP);
+            try {
+                await navigator.clipboard.writeText(json);
+                setStatus('Mapping copied to clipboard.');
+            } catch (e) {
+                setStatus(json);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && learnTarget !== null) cancelLearn();
+        });
         
         // Initialize
         createPads();
+        renderMapRows();
         animate();
         autoLoadSamples();
         
