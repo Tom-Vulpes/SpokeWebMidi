@@ -1,544 +1,1018 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SPOKE MIDI Drums</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-            color: #ffffff;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        
-        .container {
-            max-width: 1200px;
-            width: 100%;
-        }
-        
-        .header {
-            text-align: center;
-            margin-bottom: 40px;
-        }
-        
-        h1 {
-            font-size: 3em;
-            margin-bottom: 10px;
-            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-transform: uppercase;
-            letter-spacing: 4px;
-            font-weight: 900;
-        }
-        
-        .subtitle {
-            font-size: 1em;
-            color: #888;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        
-        /* Status */
-        .status {
-            display: flex;
-            gap: 20px;
-            justify-content: center;
-            margin-bottom: 30px;
-            flex-wrap: wrap;
-        }
-        
-        .status-card {
-            background: rgba(30, 30, 50, 0.8);
-            padding: 20px 30px;
-            border-radius: 12px;
-            border: 2px solid #2a2a4a;
-            min-width: 180px;
-            text-align: center;
-        }
-        
-        .status-card.active {
-            border-color: #e94560;
-            box-shadow: 0 0 20px rgba(233, 69, 96, 0.3);
-        }
-        
-        .status-label {
-            font-size: 0.75em;
-            color: #888;
-            text-transform: uppercase;
-            margin-bottom: 8px;
-        }
-        
-        .status-value {
-            font-size: 1.3em;
-            font-weight: 700;
-        }
-        
-        .status-card.active .status-value {
-            color: #e94560;
-        }
-        
-        /* Controls */
-        .controls {
-            background: rgba(30, 30, 50, 0.9);
-            padding: 30px;
-            border-radius: 15px;
-            border: 2px solid #2a2a4a;
-            margin-bottom: 30px;
-        }
-        
-        button {
-            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
-            color: white;
-            border: none;
-            padding: 15px 40px;
-            border-radius: 10px;
-            font-size: 1em;
-            font-weight: 700;
-            cursor: pointer;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            width: 100%;
-            margin-bottom: 20px;
-            transition: all 0.3s ease;
-        }
-        
-        button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(233, 69, 96, 0.5);
-        }
-        
-        button:disabled {
-            background: #555;
-            cursor: not-allowed;
-            transform: none;
-        }
-        
-        /* Volume */
-        .volume-control {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-        
-        .volume-label {
-            font-weight: 700;
-            text-transform: uppercase;
-            font-size: 0.9em;
-            min-width: 80px;
-        }
-        
-        input[type="range"] {
-            flex: 1;
-            height: 6px;
-            border-radius: 5px;
-            background: rgba(233, 69, 96, 0.2);
-            outline: none;
-        }
-        
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #e94560;
-            cursor: pointer;
-        }
-        
-        input[type="range"]::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #e94560;
-            cursor: pointer;
-            border: none;
-        }
-        
-        .volume-value {
-            font-size: 1.2em;
-            font-weight: 700;
-            color: #e94560;
-            min-width: 50px;
-            text-align: right;
-        }
-        
-        /* Pattern Grid */
-        .pattern-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-            gap: 12px;
-        }
-        
-        .pattern-pad {
-            aspect-ratio: 1;
-            background: rgba(233, 69, 96, 0.1);
-            border: 2px solid rgba(233, 69, 96, 0.3);
-            border-radius: 10px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            position: relative;
-        }
-        
-        .pattern-pad:hover {
-            background: rgba(233, 69, 96, 0.2);
-            border-color: #e94560;
-            transform: scale(1.05);
-        }
-        
-        .pattern-pad.active {
-            background: rgba(233, 69, 96, 0.5);
-            border-color: #ff6b6b;
-            transform: scale(0.95);
-        }
-        
-        .pattern-number {
-            font-size: 1.8em;
-            font-weight: 900;
-            color: #e94560;
-        }
-        
-        .pattern-loaded {
-            font-size: 0.7em;
-            color: #888;
-            margin-top: 5px;
-        }
-        
-        .pattern-pad.loaded .pattern-loaded {
-            color: #2ed573;
-        }
-        
-        /* Loading */
-        .loading {
-            text-align: center;
-            padding: 20px;
-            color: #e94560;
-            font-size: 1em;
-        }
-        
-        .error {
-            background: rgba(255, 71, 87, 0.1);
-            border: 2px solid rgba(255, 71, 87, 0.3);
-            padding: 15px;
-            border-radius: 10px;
-            color: #ff4757;
-            margin-top: 20px;
-            text-align: center;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPOKE for Educators</title>
+<link rel="icon" href="img/butterfly.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Nunito:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, practical, teacher-to-teacher; the board does the showing off.
+   IDEA: the SPOKE board itself, a round PCB you can touch on screen.
+   PICTURE: a live 27-pad board that sounds, lights and shows what the computer receives.
+   COLOUR and TYPE: SPOKE explainer palette (deep PCB navy, copper pads, charge yellow, drain blue, touch pink); Comfortaa + Nunito, Space Mono for code.
+   LAYOUT: board-first hero, then abilities, science, library, tutorials, planner. */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F2E7,#15122A);--bg2:light-dark(#EEE6F4,#1C1834);--panel:light-dark(#FFFFFF,#231F3F);--panel2:light-dark(#F4EEF8,#2D2850);
+--ink:light-dark(#17151F,#F1EDF8);--mute:light-dark(#5C566B,#ABA4C2);--line:light-dark(#E2D8EA,#3A3560);
+--copper:light-dark(#B8336A,#F27AA8);--cu:#F27AA8;--charge:#F2C94C;--drain:light-dark(#22709F,#6CB4EA);--touch:light-dark(#C2412A,#FF8466);--good:light-dark(#0F7F73,#4FD1C0);
+--pcb:#1E1A33;--pcb2:#2A2546;--r:18px;--mono:"Space Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Comfortaa,Nunito,sans-serif;font-weight:700;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(34px,5.2vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:20px;line-height:1.25}
+p{margin:0 0 1em;max-width:68ch}a{color:var(--copper)}
+code,.mono{font-family:var(--mono);font-size:.9em}code{overflow-wrap:anywhere;background:var(--panel2);padding:1px 6px;border-radius:6px}
+pre,.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.band.alt{background:var(--bg2)}
+.lede{font-size:18px;color:var(--mute);max-width:62ch}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+.btn{text-decoration:none;min-height:44px;padding:9px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--copper)}
+.btn.pri{background:var(--copper);border-color:var(--copper);color:#fff}
+:root:not([data-theme=light]) .btn.pri{color:light-dark(#fff,#1E1A33)}
+:focus-visible{outline:3px solid var(--drain);outline-offset:2px}
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:6px;padding:8px max(5vw,16px);overflow-x:auto}
+nav.top .brand{flex:none;font:700 20px Comfortaa,sans-serif;margin-right:auto;white-space:nowrap;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+nav.top a.l{flex:none;text-decoration:none;color:var(--ink);padding:10px 12px;border-radius:999px;font-weight:700;font-size:15px;white-space:nowrap}
+nav.top a.l:hover{background:var(--panel2)}
+#planBtn{flex:none}
+.count{background:var(--touch);color:#fff;border-radius:999px;font-size:13px;padding:0 8px;min-width:24px;text-align:center}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero-copy .lede{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.chips li{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
+.stage{background:var(--pcb);border-radius:28px;padding:clamp(14px,2.4vw,26px);color:#F1EDF8;box-shadow:0 30px 60px -30px rgba(30,26,51,.6)}
+.modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.modes button{min-height:44px;flex:1 1 auto;border-radius:12px;border:1.5px solid #3D3763;background:#2A2546;color:#D6D0E8;font-weight:700;cursor:pointer;padding:6px 10px}
+.modes button[aria-pressed=true]{background:var(--cu);border-color:var(--cu);color:#1E1A33}
+.boardwrap{position:relative;aspect-ratio:1;max-width:540px;margin:0 auto;border-radius:20px;overflow:hidden}
+.boardwrap img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.boardwrap svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.boardwrap #glow0,.boardwrap circle[id^=glow]{mix-blend-mode:screen;pointer-events:none;transition:opacity .2s}
+.pad ellipse,.rst circle{fill:transparent;stroke:transparent;stroke-width:14;transition:stroke .12s,fill .12s}
+.pad:hover ellipse,.rst:hover circle{stroke:rgba(255,255,255,.75)}
+.pad.on ellipse{fill:color-mix(in srgb,var(--h) 45%,transparent);stroke:var(--h)}
+.pad:focus-visible,.rst:focus-visible{outline:none}.pad:focus-visible ellipse,.rst:focus-visible circle{stroke:#1E1A33;stroke-dasharray:18 10}
+.pad,.rst{cursor:pointer}
+.readout{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#2A2546;border-radius:14px;padding:10px 14px;margin-top:10px;min-height:64px}
+.readout .what{font-family:var(--mono);font-size:14px;color:#F2C94C}
+.readout .hint{font-size:14px;color:#ABA4C2}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.stagebar .btn{background:#2A2546;border-color:#3D3763;color:#F1EDF8;font-size:15px}
+.stagebar .btn.on{border-color:#4FD1C0;color:#4FD1C0}
+.stagebar small{color:#ABA4C2;font-size:13px;flex:1 1 200px}
+/* boards compare */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card h3{display:flex;align-items:center;gap:10px}
+.card ul{padding-left:1.2em;margin:.4em 0 0}.card li{margin:.25em 0}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--panel2);color:var(--mute)}
+/* abilities */
+.abil{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:22px}
+.abil .card{padding:18px 18px 16px}
+.abil .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);margin-bottom:10px}
+.abil p{font-size:15.5px;margin:0}
+/* materials */
+.mat{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:10px}
+.matlist{display:flex;flex-wrap:wrap;gap:8px}
+.matlist button{min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);padding:6px 14px;cursor:pointer;font-weight:700}
+.matlist button[aria-pressed=true]{border-color:var(--copper);background:var(--panel2)}
+.matres{min-height:170px}
+.verdict{font:700 22px Comfortaa,sans-serif;margin:4px 0 8px}
+.v-yes{color:var(--good)}.v-back{color:var(--drain)}.v-no{color:var(--touch)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:12px}
+.legend b{font-weight:800}
+/* science */
+.sci{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+.meter{background:var(--pcb);color:#F1EDF8;border-radius:24px;padding:22px}
+.meter .row{margin:14px 0}
+.meter .lab{display:flex;justify-content:space-between;font-size:14px;color:#BDB6D3;margin-bottom:6px}
+.meter .lab b{font-family:var(--mono);color:#F1EDF8}
+.track{position:relative;height:26px;background:#332D55;border-radius:8px;overflow:visible}
+.fill{height:100%;border-radius:8px;background:linear-gradient(90deg,#6CB4EA,#F2C94C);width:8%;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.thr{position:absolute;top:-6px;bottom:-6px;width:3px;background:#FF8466;border-radius:2px}
+.thrlab{position:absolute;top:32px;font-size:12px;color:#FF8466;transform:translateX(-50%);white-space:nowrap}
+.state{font:700 20px Comfortaa,sans-serif;margin-top:30px}
+.holdbtn{margin-top:14px;width:100%;min-height:64px;border-radius:16px;border:2px dashed #F27AA8;background:#2A2546;color:#F1EDF8;font-weight:800;font-size:17px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.holdbtn.down{background:#F27AA8;color:#1E1A33;border-style:solid}
+.steps-sci{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps-sci li{counter-increment:s;position:relative;padding-left:44px;margin:0 0 14px}
+.steps-sci li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--copper);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+/* library */
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{min-height:44px;border:0;border-radius:999px;background:none;padding:6px 18px;font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--copper);color:#fff}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+.filters select,.filters input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);padding:6px 12px}
+.filters input{flex:1 1 220px}
+.result-n{color:var(--mute);font-size:14px;margin:6px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.lcard{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.lcard .top{height:8px}
+.lcard .body{padding:18px;flex:1;display:flex;flex-direction:column}
+.lcard .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.lcard p{font-size:15.5px;color:var(--mute);flex:1}
+.lcard .acts{display:flex;gap:8px;flex-wrap:wrap}
+.lcard .acts .btn{font-size:15px;padding:8px 14px}
+.empty{padding:30px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:var(--r)}
+/* dialog */
+dialog{border:0;border-radius:24px;padding:0;max-height:92vh;overflow:auto;max-width:min(760px,94vw);width:100%;background:var(--panel);color:var(--ink);box-shadow:0 40px 80px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(30,26,51,.6)}
+.dhead{padding:24px 26px 16px;background:var(--panel2)}
+.dbody{padding:20px 26px 26px}
+.dbody h4{font:700 16px Comfortaa,sans-serif;margin:18px 0 6px;color:var(--copper)}
+.dbody ul,.dbody ol{padding-left:1.3em;margin:0}.dbody li{margin:.3em 0}
+.x{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:22px;line-height:1}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* tutorials */
+.tut{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:22px;align-items:start}
+.tlist{display:flex;flex-direction:column;gap:8px}
+.tlist button{text-align:left;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);padding:10px 14px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.tlist button[aria-current=true]{border-color:var(--copper);box-shadow:inset 4px 0 0 var(--copper)}
+.tlist b{display:block;font-weight:800}.tlist small{color:var(--mute);font-size:13px}
+.ring{width:36px;height:36px}
+.tpane{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,30px)}
+.prog{height:8px;background:var(--panel2);border-radius:8px;margin:12px 0 20px;overflow:hidden}.prog i{display:block;height:100%;background:var(--good);width:0;transition:width .3s}
+.tsteps{list-style:none;padding:0;margin:0;counter-reset:t}
+.tsteps li{counter-increment:t;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.tsteps input{appearance:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--copper);cursor:pointer;display:grid;place-items:center;margin:0}
+.tsteps input::after{content:counter(t);font-weight:800;color:var(--copper)}
+.tsteps input:checked{background:var(--good);border-color:var(--good)}
+.tsteps input:checked::after{content:"✓";color:#fff}
+.tsteps li.done .st{opacity:.6}
+.tsteps b{display:block}
+.tip{background:var(--panel2);border-radius:12px;padding:10px 14px;font-size:15px;margin-top:8px}
+/* curriculum */
+.cur{width:100%;border-collapse:collapse;background:var(--panel);border-radius:var(--r);overflow:hidden}
+.cur th,.cur td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:15.5px}
+.cur th{background:var(--panel2);font:700 15px Comfortaa,sans-serif}
+.cur td:first-child{font-weight:800;white-space:nowrap}
+/* world */
+.world{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.world .card{padding:18px}
+.world .who{font-weight:800}
+.world p{font-size:15px;color:var(--mute);margin:4px 0 0}
+/* faq */
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px}
+summary{cursor:pointer;padding:14px 18px;font-weight:800;min-height:44px;list-style-position:inside}
+details>div{padding:0 18px 16px}
+/* plan drawer */
+#plan{position:fixed;right:0;top:0;bottom:0;width:min(420px,100vw);background:var(--panel);border-left:1px solid var(--line);z-index:40;transform:translateX(102%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:-20px 0 40px -20px rgba(0,0,0,.4)}
+#plan.open{transform:none}
+#plan header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#plan header h3{margin:0;flex:1}
+#planList{flex:1;overflow:auto;padding:12px 16px;list-style:none;margin:0}
+#planList li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#planList li small{display:block;color:var(--mute);font-size:13px}
+.mini{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+#plan footer{padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}
+#plan textarea{width:100%;min-height:80px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);padding:10px;font:15px Nunito,sans-serif;color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;z-index:60;transition:transform .25s}
+.toast.show{transform:translateX(-50%) translateY(0)}
+/* assets */
+nav.top .brand img{width:44px;height:auto;display:block}
+.bcard{padding:0;overflow:hidden}.bcard>img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#EDE6F3}
+.bcard>h3,.bcard>.tag,.bcard>ul{margin-left:22px;margin-right:22px}.bcard>h3{margin-top:18px}.bcard>ul{margin-bottom:22px}
+.banner{margin:44px 0 0;border-radius:24px;overflow:hidden;border:3px solid var(--ink)}
+.banner img{display:block;width:100%;height:clamp(180px,32vw,380px);object-fit:cover;object-position:50% 40%}
+.matres{position:relative;padding-top:74px;overflow:hidden}
+.clipguy{position:absolute;top:12px;left:-30px;width:250px;height:auto;transform-origin:85% 60%}
+.clipguy.bite{animation:bite .5s ease}
+@keyframes bite{0%{transform:translateX(-30px)}55%{transform:translateX(12px) rotate(-6deg)}75%{transform:translateX(6px) rotate(3deg)}100%{transform:none}}
+.kitfig{margin:0 0 12px;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:12px;align-items:center}
+.kitfig img{width:100%;border-radius:12px;display:block}.kitfig figcaption{font-size:14px;color:var(--mute)}
+.stepimg{display:block;width:min(260px,100%);border-radius:12px;margin-top:10px}
+.builtband{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:center;background:var(--panel);border:3px solid var(--ink);border-radius:28px;padding:clamp(22px,4vw,44px)}
+.builtband img{width:100%;max-width:340px;justify-self:center;transform:rotate(-8deg)}
+@media(max-width:700px){.builtband{grid-template-columns:minmax(0,1fr)}.builtband img{max-width:220px}}
+/* play tools */
+.pgroup{margin-top:26px}.pgroup>h3{font-size:18px;color:var(--copper)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.pcard b{font-size:16.5px}.pcard p{font-size:15px;color:var(--mute);margin:0;flex:1}
+.pcard .used{display:flex;flex-wrap:wrap;gap:4px;font-size:13px;color:var(--mute);align-items:center}
+.lk{font-size:13px;font-weight:800;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--ink)}
+.go{font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:36px}
+.tag.try{background:var(--good);color:#1E1A33}
+/* dialog tabs */
+.dtabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.dtabs button{min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);padding:6px 16px;font-weight:800;cursor:pointer}
+.dtabs button[aria-selected=true]{background:var(--copper);border-color:var(--copper);color:#fff}
+.tl{display:grid;gap:10px}
+.tl a{display:block;text-decoration:none;color:var(--ink);background:var(--panel2);border-radius:14px;padding:12px 16px}
+.tl a b{color:var(--copper)}.tl a span{display:block;color:var(--mute);font-size:14.5px}
+/* widgets */
+.wbox{background:var(--panel2);border-radius:16px;padding:16px;margin-top:10px}
+.wnote{font-size:13.5px;color:var(--mute);margin:8px 0 0}
+.wt{width:100%;border-collapse:collapse;font-size:15px}
+.wt td,.wt th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+.wt input,.wform input,.wform select,.wform textarea,.wsel{width:100%;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);padding:6px 10px;color:var(--ink)}
+.tg{display:inline-flex;gap:4px}.tg button{min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);padding:4px 12px;font-weight:700;cursor:pointer;font-size:14px}
+.tg button[aria-pressed=true]{border-color:var(--copper);background:var(--copper);color:#fff}
+.ok{color:var(--good);font-weight:800}.bad{color:var(--touch);font-weight:800}
+.wrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.wrow .btn{font-size:15px;padding:8px 14px}
+.notes{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.notes button{min-width:46px;min-height:40px;border-radius:10px;border:0;background:var(--cu);color:#1E1A33;font-weight:800;cursor:pointer;font-size:13px}
+pre.code{background:var(--pcb);color:#F2C94C;border-radius:12px;padding:12px;font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.react{height:220px;border-radius:18px;display:grid;place-items:center;text-align:center;font:700 22px Comfortaa,sans-serif;cursor:pointer;user-select:none;background:#332D55;color:#F1EDF8;padding:10px;width:100%;border:0}
+.react.wait{background:#5A2232}.react.now{background:#1E7A4E}
+.pcb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);gap:10px;background:var(--pcb);border-radius:16px;padding:14px}
+.pcb .col{display:grid;gap:5px}
+.pcb button{min-height:34px;border-radius:8px;border:1.5px solid #4A4377;background:#2A2546;color:#D6D0E8;font:700 13px var(--mono);cursor:pointer}
+.pcb button.on{background:#4FD1C0;border-color:#4FD1C0;color:#1E1A33}
+.pcb .pico{border-radius:12px;min-height:100%;font-size:15px}
+.beat{display:grid;grid-template-columns:70px repeat(16,minmax(0,1fr));gap:3px;align-items:center}
+.beat .rl{font-size:13px;font-weight:800;background:none;border:0;cursor:pointer;color:var(--ink);text-align:left;min-height:34px}
+.beat .st{aspect-ratio:1;border-radius:6px;border:0;background:var(--panel);cursor:pointer;padding:0}
+.beat .st:nth-child(8n+2),.beat .st:nth-child(8n+6){}
+.beat .st.on{background:var(--cu)}.beat .st.now{outline:2px solid var(--drain)}
+.wfig{position:relative;height:200px;background:var(--pcb);border-radius:12px;margin-top:10px}.wfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.wform{display:grid;gap:10px}.wform label{font-weight:800;font-size:14px;display:grid;gap:4px}
+.wform .two{gap:10px}
+@media(max-width:600px){.beat{min-width:520px}#dsum{display:none}.dhead{padding:18px 18px 12px}.dbody{padding:16px 18px 22px}.pcb{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr)}}
+footer.site{background:var(--pcb);color:#BDB6D3;padding:36px max(5vw,16px);font-size:15px}
+footer.site a{color:#F27AA8}
+footer.site .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
+footer.site h3{color:#F1EDF8;font-size:16px}
+footer.site ul{list-style:none;padding:0;margin:0}footer.site li{margin:6px 0}
+@media(max-width:900px){.hero,.sci,.mat,.tut{grid-template-columns:minmax(0,1fr)}.tlist{flex-direction:row;overflow-x:auto;padding-bottom:4px}.tlist button{flex:0 0 230px}}
+@media(max-width:600px){nav.top .brand span{display:none}.two{grid-template-columns:minmax(0,1fr)}nav.top a.l{padding:10px 8px;font-size:14px}.hero{gap:18px}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800;color:var(--mute)}.stack td:empty{display:none}.cur td:first-child{white-space:normal}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>SPOKE DRUMS</h1>
-            <div class="subtitle">MIDI Pattern Trigger</div>
-        </div>
-        
-        <div class="status">
-            <div class="status-card" id="midiStatus">
-                <div class="status-label">MIDI</div>
-                <div class="status-value">Disconnected</div>
-            </div>
-            <div class="status-card active" id="audioStatus">
-                <div class="status-label">Audio</div>
-                <div class="status-value">Ready</div>
-            </div>
-            <div class="status-card" id="patternStatus">
-                <div class="status-label">Patterns</div>
-                <div class="status-value">0 / 27</div>
-            </div>
-        </div>
-        
-        <div class="controls">
-            <button id="connectMidi">CONNECT MIDI CONTROLLER</button>
-            
-            <div class="volume-control">
-                <div class="volume-label">VOLUME</div>
-                <input type="range" id="masterVolume" min="0" max="100" value="80">
-                <div class="volume-value" id="volumeValue">80%</div>
-            </div>
-            
-            <div id="loadingIndicator" class="loading">Loading patterns...</div>
-            <div id="errorMessage" class="error" style="display: none;"></div>
-            
-            <div class="pattern-grid" id="patternGrid"></div>
-        </div>
-    </div>
 
-    <script>
-        // CONFIGURATION - Change these to match your GitHub repo
-        const CONFIG = {
-            username: 'Tom-Vulpes',
-            repo: 'SpokeWebMidi',
-            branch: 'main',
-            samplesFolder: 'samples',
-            numberOfSamples: 27
-        };
-        
-        // Audio
-        let audioContext;
-        let masterGain;
-        const samples = new Map();
-        const activeSources = new Map();
-        let midiAccess = null;
-        
-        // Initialize audio
-        function initAudio() {
-            if (!audioContext) {
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                masterGain = audioContext.createGain();
-                masterGain.gain.value = 0.8;
-                masterGain.connect(audioContext.destination);
-            }
-        }
-        
-        // Update status
-        function updateStatus(id, value, active = false) {
-            const card = document.getElementById(id);
-            card.querySelector('.status-value').textContent = value;
-            if (active) {
-                card.classList.add('active');
-            } else {
-                card.classList.remove('active');
-            }
-        }
-        
-        // Play sample
-        function playSample(sampleNumber, velocity = 127) {
-            if (!samples.has(sampleNumber)) return;
-            
-            initAudio();
-            
-            // Stop previous instance
-            if (activeSources.has(sampleNumber)) {
-                const { source } = activeSources.get(sampleNumber);
-                source.stop();
-                activeSources.delete(sampleNumber);
-            }
-            
-            const source = audioContext.createBufferSource();
-            const gainNode = audioContext.createGain();
-            
-            source.buffer = samples.get(sampleNumber);
-            gainNode.gain.value = velocity / 127;
-            
-            source.connect(gainNode);
-            gainNode.connect(masterGain);
-            source.start(0);
-            
-            activeSources.set(sampleNumber, { source, gainNode });
-            
-            // Visual feedback
-            const pad = document.querySelector(`[data-sample="${sampleNumber}"]`);
-            if (pad) {
-                pad.classList.add('active');
-                setTimeout(() => pad.classList.remove('active'), 100);
-            }
-            
-            source.onended = () => {
-                if (activeSources.get(sampleNumber)?.source === source) {
-                    activeSources.delete(sampleNumber);
-                }
-            };
-        }
-        
-        // Handle MIDI message
-        function handleMIDIMessage(message) {
-            const [status, midiNote, velocity] = message.data;
-            const command = status & 0xf0;
-            
-            // Only handle Note On messages
-            if (command === 0x90 && velocity > 0) {
-                // Map MIDI note to sample (1-33, looping)
-                // MIDI note 1 -> sample 1, note 2 -> sample 2, ... note 33 -> sample 33
-                // MIDI note 34 -> sample 1, note 35 -> sample 2, etc.
-                const sampleNumber = ((midiNote - 1) % CONFIG.numberOfSamples) + 1;
-                playSample(sampleNumber, velocity);
-            }
-        }
-        
-        // Connect MIDI
-        async function connectMIDI() {
-            try {
-                midiAccess = await navigator.requestMIDIAccess();
-                const inputs = Array.from(midiAccess.inputs.values());
-                
-                if (inputs.length === 0) {
-                    updateStatus('midiStatus', 'No Devices');
-                    alert('No MIDI devices found. Please connect a MIDI controller.');
-                    return;
-                }
-                
-                inputs.forEach(input => {
-                    input.onmidimessage = handleMIDIMessage;
-                });
-                
-                updateStatus('midiStatus', 'Connected', true);
-                
-                midiAccess.onstatechange = (event) => {
-                    if (event.port.type === 'input') {
-                        const currentInputs = Array.from(midiAccess.inputs.values());
-                        updateStatus('midiStatus', currentInputs.length > 0 ? 'Connected' : 'Disconnected', currentInputs.length > 0);
-                    }
-                };
-            } catch (error) {
-                updateStatus('midiStatus', 'Error');
-                alert('MIDI Error: ' + error.message);
-            }
-        }
-        
-        // Load sample
-        async function loadSample(sampleNumber) {
-            initAudio();
-            
-            // Try WAV first, then MP3 as fallback
-            const formats = ['wav', 'mp3'];
-            
-            for (const format of formats) {
-                const url = `https://raw.githubusercontent.com/${CONFIG.username}/${CONFIG.repo}/${CONFIG.branch}/${CONFIG.samplesFolder}/${sampleNumber}.${format}`;
-                
-                try {
-                    console.log(`Attempting to load: ${url}`);
-                    const response = await fetch(url);
-                    if (!response.ok) {
-                        console.log(`Sample ${sampleNumber}.${format} not found, trying next format...`);
-                        continue; // Try next format
-                    }
-                    
-                    const arrayBuffer = await response.arrayBuffer();
-                    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                    samples.set(sampleNumber, audioBuffer);
-                    
-                    console.log(`✓ Sample ${sampleNumber}.${format} loaded successfully`);
-                    
-                    // Update pad
-                    const pad = document.querySelector(`[data-sample="${sampleNumber}"]`);
-                    if (pad) {
-                        pad.classList.add('loaded');
-                    }
-                    
-                    return true;
-                } catch (error) {
-                    console.error(`✗ Failed to load sample ${sampleNumber}.${format}:`, error.message);
-                    // Continue to try next format
-                }
-            }
-            
-            console.error(`✗ All formats failed for sample ${sampleNumber}`);
-            return false;
-        }
-        
-        // Create pattern grid
-        function createPatternGrid() {
-            const grid = document.getElementById('patternGrid');
-            grid.innerHTML = '';
-            
-            for (let i = 1; i <= CONFIG.numberOfSamples; i++) {
-                const pad = document.createElement('div');
-                pad.className = 'pattern-pad';
-                pad.dataset.sample = i;
-                pad.innerHTML = `
-                    <div class="pattern-number">${i}</div>
-                    <div class="pattern-loaded">⏳</div>
-                `;
-                
-                pad.addEventListener('click', () => {
-                    if (samples.has(i)) {
-                        playSample(i, 100);
-                    }
-                });
-                
-                grid.appendChild(pad);
-            }
-        }
-        
-        // Auto-load patterns
-        async function autoLoadPatterns() {
-            const loadingIndicator = document.getElementById('loadingIndicator');
-            const errorMessage = document.getElementById('errorMessage');
-            
-            console.log('Starting to load patterns...');
-            let loadedCount = 0;
-            const failedSamples = [];
-            
-            for (let i = 1; i <= CONFIG.numberOfSamples; i++) {
-                if (await loadSample(i)) {
-                    loadedCount++;
-                    updateStatus('patternStatus', `${loadedCount} / ${CONFIG.numberOfSamples}`, false);
-                } else {
-                    failedSamples.push(i);
-                }
-            }
-            
-            loadingIndicator.style.display = 'none';
-            
-            // Always update the status with loaded count
-            updateStatus('patternStatus', `${loadedCount} / ${CONFIG.numberOfSamples}`, loadedCount > 0);
-            
-            // Show success message if some loaded
-            if (loadedCount > 0 && failedSamples.length > 0) {
-                errorMessage.style.background = 'rgba(46, 213, 115, 0.1)';
-                errorMessage.style.borderColor = 'rgba(46, 213, 115, 0.3)';
-                errorMessage.style.color = '#2ed573';
-                errorMessage.textContent = `✓ ${loadedCount} patterns loaded and ready! Failed samples: ${failedSamples.join(', ')} (these files may be corrupted or in wrong format)`;
-                errorMessage.style.display = 'block';
-            } else if (failedSamples.length > 0) {
-                console.log('Failed samples:', failedSamples);
-                errorMessage.textContent = `Failed to load ${failedSamples.length} sample(s): ${failedSamples.join(', ')}. Open browser console (F12) for details. Check that these files exist: https://github.com/${CONFIG.username}/${CONFIG.repo}/tree/${CONFIG.branch}/${CONFIG.samplesFolder}`;
-                errorMessage.style.display = 'block';
-            } else if (loadedCount === CONFIG.numberOfSamples) {
-                // All loaded successfully
-                errorMessage.style.background = 'rgba(46, 213, 115, 0.1)';
-                errorMessage.style.borderColor = 'rgba(46, 213, 115, 0.3)';
-                errorMessage.style.color = '#2ed573';
-                errorMessage.textContent = `✓ All ${loadedCount} patterns loaded successfully! Ready to play.`;
-                errorMessage.style.display = 'block';
-            }
-            
-            if (loadedCount === 0) {
-                errorMessage.textContent = `Could not load any samples. Please check your GitHub repository: https://github.com/${CONFIG.username}/${CONFIG.repo}/tree/${CONFIG.branch}/${CONFIG.samplesFolder}`;
-                errorMessage.style.display = 'block';
-            }
-            
-            console.log(`Finished loading: ${loadedCount}/${CONFIG.numberOfSamples} successful`);
-        }
-        
-        // Initialize
-        createPatternGrid();
-        autoLoadPatterns();
-        
-        // Event listeners
-        document.getElementById('connectMidi').addEventListener('click', connectMIDI);
-        
-        const volumeSlider = document.getElementById('masterVolume');
-        const volumeValue = document.getElementById('volumeValue');
-        
-        volumeSlider.addEventListener('input', (e) => {
-            const value = e.target.value;
-            volumeValue.textContent = value + '%';
-            if (masterGain) {
-                masterGain.gain.value = value / 100;
-            }
-        });
-        
-        // Check browser support
-        if (!navigator.requestMIDIAccess) {
-            alert('Web MIDI API not supported. Please use Chrome, Edge, or Opera.');
-        }
-    </script>
+<nav class="top" aria-label="Sections"><div class="wrap">
+  <a class="brand" href="#top"><img src="img/butterfly.webp" alt="" width="44" height="29"><span>SPOKE for Educators</span></a>
+  <a class="l" href="#abilities">What it does</a>
+  <a class="l" href="#library" data-fmt="one">One-off lessons</a>
+  <a class="l" href="#library" data-fmt="proj">Projects</a>
+  <a class="l" href="#tutorials">Tutorials</a>
+  <a class="l" href="#play">SPOKE pages</a>
+  <a class="l" href="#help">Help</a>
+  <button class="btn" id="planBtn" aria-controls="plan">My plan <span class="count" id="planCount">0</span></button>
+</div></nav>
+
+<header class="band" id="top"><div class="wrap hero">
+  <div class="hero-copy">
+    <h1>Craft, code and build touch sensors for any computer</h1>
+    <p class="lede">Pupils make sensors from foil, copper tape, fruit, pencil drawings and almost anything else that conducts, then decide what the computer does when they touch them. SPOKE works the moment it's plugged in, and every part of it can be opened up, recoded and rebuilt.</p>
+    <ul class="chips"><li>27 touch pads</li><li>27 RGB lights</li><li>USB-MIDI, keyboard, mouse, serial</li><li>No drivers, DAW or IDE needed</li><li>Open source</li></ul>
+    <p>Try the board: tap a gold pad, then switch what SPOKE is pretending to be. If you have a real SPOKE, plug it in and connect it, and it will light up the drawing too.</p>
+    <a class="btn pri" href="#library">Find a lesson</a> <a class="btn" href="#tutorials">Start with a tutorial</a>
+  </div>
+  <div class="stage" aria-label="Interactive SPOKE board">
+    <div class="modes" role="group" aria-label="What SPOKE sends to the computer">
+      <button data-m="midi" aria-pressed="true">MIDI instrument</button>
+      <button data-m="key" aria-pressed="false">Keyboard</button>
+      <button data-m="mouse" aria-pressed="false">Mouse</button>
+      <button data-m="serial" aria-pressed="false">Serial data</button>
+    </div>
+    <div class="boardwrap"><img src="img/board.webp" alt="The round SPOKE board with 27 gold touch pads and rainbow LEDs" width="1100" height="1100"><svg id="board" viewBox="0 0 2189 2189" aria-label="SPOKE board with 27 touch pads around the edge"></svg></div>
+    <div class="readout" aria-live="polite"><div><div class="what" id="what">Tap a gold pad, or the reset button</div><div class="hint" id="hint">In MIDI mode each pad plays its own note, just like the real board out of the box.</div></div><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle id="blip" cx="20" cy="20" r="8" fill="#3D3763"/></svg></div>
+    <div class="stagebar">
+      <button class="btn" id="soundBtn" aria-pressed="true">Sound on</button>
+      <button class="btn" id="midiBtn">Connect a real SPOKE</button>
+      <small id="midiMsg">Works in Chrome or Edge. Keyboard: keys A to Z and 1 play pads too.</small>
+    </div>
+  </div>
+</div></header>
+
+<section class="band alt" id="boards"><div class="wrap">
+  <h2>Two boards, one way of working</h2>
+  <p class="lede">Both run the same CircuitPython code and talk to computers the same way. Pick by how long the build needs to last.</p>
+  <div class="two">
+    <div class="card bcard"><img src="img/board.webp" style="object-position:50% 42%" alt="SPOKE board plugged in with its LEDs lit" loading="lazy"><h3>SPOKE</h3>
+      <span class="tag">Plug and play · workshops · temporary builds</span>
+      <ul><li>Round board with 27 touch pads around the edge, each with its own RGB light</li><li>Ready the moment it is plugged in over USB-C: it shows up as a MIDI instrument</li><li>Crocodile clips straight onto the pads, so pupils can try ideas in minutes</li><li>JST connectors for longer, tidier wiring</li><li>Best for exploring materials, brainstorming, whole-class demos and quick prototypes</li></ul></div>
+    <div class="card bcard"><img src="img/kit.webp" style="object-position:50% 8%" alt="SPOKE-mini kit: Raspberry Pi Pico, PCB, a strip of 26 resistors and an instruction card" loading="lazy"><h3>SPOKE-mini</h3>
+      <span class="tag">Solder-yourself kit · permanent builds</span>
+      <ul><li>Rectangular PCB with 26 touch pads, built around a Raspberry Pi Pico</li><li>Kit: PCB, Pico and 26 × 1 MΩ resistors, 13 down each side</li><li>A great first soldering project, from kit to working controller in an afternoon</li><li>Small enough to hide inside an instrument, controller, costume or exhibit</li><li>Best for D&amp;T projects that end in a finished, enclosed product</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="abilities"><div class="wrap">
+  <h2>Everything SPOKE can do</h2>
+  <p class="lede">Each of these is a way into a different subject. Most classes start with the first two and grow from there.</p>
+  <div class="abil" id="abil"></div>
+  <figure class="banner"><img src="img/banner.webp" alt="Illustration of the SPOKE board rising like a sun over hills full of conductive things: fruit, cutlery, nails, keys, mushrooms, tape and crocodile clips" loading="lazy" width="1800" height="989"></figure>
+  <h3 style="margin-top:28px">Will it work with…?</h3>
+  <p>Pick a material. These are the starting points that work reliably in classrooms; damp, temperature and cable length change things, so always test first.</p>
+  <div class="mat">
+    <div><div class="matlist" id="matlist" role="group" aria-label="Materials"></div>
+      <div class="legend"><span><b class="v-yes">Works</b> clip straight on</span><span><b class="v-back">Works with a backing</b> foil or copper tape behind</span><span><b class="v-no">Won't sense</b> on its own</span></div></div>
+    <div class="card matres" aria-live="polite"><img class="clipguy" id="clipguy" src="img/clip.webp" alt="" width="640" height="167"><div id="matres"><div class="verdict">Choose a material</div><p>You'll see whether it works, and the bit of science behind it to share with the class.</p></div></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="science"><div class="wrap sci">
+  <div>
+    <h2>How does it know I'm touching it?</h2>
+    <p class="lede">The science is part of the lesson. SPOKE uses no special touch chip, just a clever trick with time.</p>
+    <ol class="steps-sci">
+      <li>The board briefly charges a pad (and whatever is clipped to it), then lets go.</li>
+      <li>The charge drains away through a 1 MΩ resistor. The board counts how long that takes.</li>
+      <li>Your body can store charge too. When you touch, there is more to drain, so the count goes up.</li>
+      <li>When the count passes a threshold, that's a touch. The threshold is set when the board starts up, which is why you <b>press reset after changing what's clipped on</b>.</li>
+    </ol>
+  </div>
+  <div class="meter" aria-live="polite">
+    <div class="row"><div class="lab"><span>Drain time (count)</span><b id="cnt">720</b></div>
+      <div class="track"><div class="fill" id="fill"></div><div class="thr" id="thr"></div><div class="thrlab" id="thrlab">threshold</div></div></div>
+    <div class="state" id="sstate">Not touched: no signal sent</div>
+    <button class="holdbtn" id="hold">Press and hold to touch the pad</button>
+    <p style="font-size:13px;color:#ABA4C2;margin:12px 0 0">Numbers are illustrative but realistic: an idle pad sits around 700 to 1,000 and a touch jumps to several thousand.</p>
+  </div>
+</div></section>
+
+<section class="band" id="library"><div class="wrap">
+  <h2>Lesson and project library</h2>
+  <p class="lede">One-off lessons fit a single period. Longer projects run across several weeks and end with something pupils have designed and built. Open any card for objectives, kit, steps and teacher tips, and add it to your plan to share with your department.</p>
+  <div class="seg" role="group" aria-label="Format">
+    <button data-f="all" aria-pressed="true">Everything</button><button data-f="one" aria-pressed="false">One-off lessons</button><button data-f="proj" aria-pressed="false">Longer projects</button>
+  </div>
+  <div class="filters">
+    <select id="fStage" aria-label="Age stage"><option value="">All ages</option></select>
+    <select id="fSubj" aria-label="Subject"><option value="">All subjects</option></select>
+    <input id="fq" type="search" placeholder="Search, e.g. fruit, games, accessibility" aria-label="Search lessons">
+  </div>
+  <div class="result-n" id="rn"></div>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band alt" id="tutorials"><div class="wrap">
+  <h2>Step-by-step tutorials</h2>
+  <p class="lede">Work through these yourself before the lesson, or put one on the board for the class. Ticks are remembered in this browser.</p>
+  <div class="tut"><div class="tlist" id="tlist" role="tablist" aria-label="Tutorials"></div><div class="tpane" id="tpane" role="tabpanel"></div></div>
+</div></section>
+
+<section class="band" id="play"><div class="wrap">
+  <h2>Ready-made SPOKE pages</h2>
+  <p class="lede">These free browser pages from the <a href="https://www.spokeboard.com/play">SPOKE Play page</a> work with the board's default code, so there's nothing to install. Use Chrome or Edge, as Web MIDI doesn't currently work in Firefox. Each card shows which lessons on this page use it.</p>
+  <div id="pgroups"></div>
+  <p style="margin-top:22px">The Play page also links to outside MIDI sites that work with SPOKE: <a href="https://dotpiano.com/">dotpiano</a>, <a href="https://signalmidi.app/">Signal</a>, <a href="https://midi.city/">midi.city</a>, <a href="https://spessasus.github.io/SpessaSynth/">SpessaSynth</a> and <a href="https://www.gsn-lib.org/apps/cardboardsynth/index.html">CardboardSynth</a>.</p>
+</div></section>
+
+<section class="band alt" id="curriculum"><div class="wrap">
+  <h2>Where it fits in the curriculum</h2>
+  <p class="lede">One SPOKE project can tick boxes for several departments at once, which makes it a natural fit for STEAM weeks, collapsed timetable days and cross-department projects.</p>
+  <table class="cur stack"><thead><tr><th>Subject</th><th>What pupils learn with SPOKE</th><th>Good starting points</th></tr></thead><tbody id="cur"></tbody></table>
+</div></section>
+
+<section class="band" id="built"><div class="wrap builtband">
+  <div>
+    <h2>See what people have built</h2>
+    <p class="lede">The Built-with-SPOKE showcase is full of real projects to show a class before they start designing: an interactive map, a musical robot model, singing jellies at the V&amp;A, a barrel controller, a bonsai and more.</p>
+    <a class="btn pri" href="https://www.spokeboard.com/builtwithspoke">Browse Built with SPOKE ↗</a>
+  </div>
+  <img src="img/clip.webp" alt="" width="640" height="167" loading="lazy">
+</div></section>
+
+<section class="band alt" id="help"><div class="wrap">
+  <h2>Quick help</h2>
+  <div id="faq"></div>
+</div></section>
+
+<footer class="site"><div class="wrap">
+  <div><img src="img/butterfly.webp" alt="SPOKE butterfly logo" width="140" height="93" style="display:block;margin-bottom:10px"><p>Designed by a Head of D&amp;T to remove the barriers between pupils and the fun, creative part of electronics and code.</p></div>
+  <div><h3>On spokeboard.com</h3><ul>
+    <li><a href="https://www.spokeboard.com/play">Play: web tools</a></li><li><a href="https://www.spokeboard.com/getting-started">Getting started</a></li><li><a href="https://www.spokeboard.com/code">Code</a></li><li><a href="https://www.spokeboard.com/blog-1-copy-1-1">Lesson ideas</a></li><li><a href="https://www.spokeboard.com/build">Build tips</a></li><li><a href="https://www.spokeboard.com/troubleshooting">Troubleshooting</a></li></ul></div>
+  <div><h3>More</h3><ul>
+    <li><a href="https://www.spokeboard.com/spoke-mini">SPOKE-mini</a></li><li><a href="https://www.spokeboard.com/workshops-1">Book a workshop</a></li><li><a href="https://www.spokeboard.com/builtwithspoke">Built with SPOKE showcase</a></li><li><a href="https://github.com/Tom-Vulpes/Spoke">Source code on GitHub</a></li><li><a href="https://shop.pimoroni.com/products/spoke-capacitive-touch-controller-board">Buy from Pimoroni</a></li><li><a href="https://www.spokeboard.com/contact">Contact</a></li></ul></div>
+</div></footer>
+
+<dialog id="dlg" aria-labelledby="dtitle"><div class="dhead"><button class="x" id="dx" aria-label="Close">×</button><div id="dmeta" class="facts"></div><h2 id="dtitle" style="font-size:28px;margin:10px 50px 6px 0"></h2><p id="dsum" style="margin:0;color:var(--mute)"></p><div class="dtabs" id="dtabs" role="tablist" aria-label="Lesson sections"></div></div><div class="dbody" id="dbody"></div></dialog>
+
+<aside id="plan" aria-label="My plan" aria-hidden="true">
+  <header><h3>My plan</h3><button class="mini" id="planX" aria-label="Close plan">×</button></header>
+  <ul id="planList"></ul>
+  <footer>
+    <label style="width:100%;font-weight:800;font-size:14px">Notes for your team<textarea id="planNotes" placeholder="Who's teaching what, kit to order, dates…"></textarea></label>
+    <button class="btn pri" id="planCopy">Copy plan as text</button><button class="btn" id="planClear">Clear</button>
+  </footer>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("spokeEdu."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("spokeEdu."+k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),1800)};
+
+/* ---------- the board ---------- */
+const NOTES=[98,96,93,91,88,86,84,81,79,76,74,72,69,67,64,62,60,57,55,52,50,48,45,43,40,38,36];
+const PINS=[...Array(25)].map((_,i)=>"GP"+(i+1)).concat(["GP28","VOLTAGE_MONITOR"]);
+const KEYS="abcdefghijklmnopqrstuvwxyz1".split("");
+const MOUSE=["move up","move down","move left","move right","left click","right click","scroll up","scroll down"];
+const NN=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const nname=n=>NN[n%12]+(Math.floor(n/12)-1);
+const hue=i=>`hsl(${Math.round(i*360/27)} 90% 60%)`;
+const svg=$("#board");
+/* pad positions measured from the board photo (viewBox matches the photo, 2189 px square) */
+const CX=1095.6,CY=1107.6;
+let html=`<defs><filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="22"/></filter></defs>`;
+for(let i=0;i<27;i++){
+  const deg=-77.3+i*12.85,a=deg*Math.PI/180,top=((deg+90+540)%360)-180,ld=(deg-Math.sign(top)*6)*Math.PI/180;
+  const px=CX+Math.cos(a)*812,py=CY+Math.sin(a)*812,lx=CX+Math.cos(ld)*625,ly=CY+Math.sin(ld)*625;
+  html+=`<circle id="glow${i}" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="60" fill="${hue(i)}" opacity="0" filter="url(#glow)"/>
+  <g class="pad" id="pad${i}" data-i="${i}" tabindex="0" role="button" aria-label="Pad ${i+1}, ${PINS[i]}">
+   <ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="112" ry="74" transform="rotate(${deg} ${px.toFixed(1)} ${py.toFixed(1)})"/>
+  </g>`;
+}
+html+=`<g id="resetBtn" class="rst" tabindex="0" role="button" aria-label="Reset button"><circle cx="1093" cy="1605" r="80"/></g>`;
+svg.innerHTML=html;
+
+let mode="midi", soundOn=true, ac=null;
+const HINTS={midi:"Out of the box, each pad sends a MIDI note. Music software, web synths and SPOKE's own web tools all hear it.",
+ key:"Set up as a keyboard, a pad types a key. Great for games, Scratch projects, presentations and accessibility switches. Mapping shown is an example.",
+ mouse:"Set up as a mouse, pads can move the pointer, click or scroll. Ideal for adaptive switches. Mapping shown is an example.",
+ serial:"Over serial, the board reports raw sensor values that Python, p5.js or a spreadsheet can read, plot and analyse."};
+function out(i,on){
+  if(mode==="midi")return `${on?"Note On ":"Note Off"} ${NOTES[i]} (${nname(NOTES[i])})  vel ${on?127:0}`;
+  if(mode==="key")return on?`Key press  "${KEYS[i].toUpperCase()}"`:`Key release "${KEYS[i].toUpperCase()}"`;
+  if(mode==="mouse")return on?`Mouse: ${MOUSE[i%8]}`:"Mouse: idle";
+  return `${PINS[i]}: raw ${on?9000+Math.floor(Math.random()*2500):700+Math.floor(Math.random()*300)}  ${on?"TOUCH":"idle"}`;
+}
+function tone(n){
+  if(!soundOn)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();
+  const t=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=440*2**((n-69)/12);
+  o.type="triangle";o2.type="sine";o.frequency.value=f;o2.frequency.value=f*2;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.1);
+  o.connect(g);o2.connect(g);g.connect(ac.destination);o.start(t);o2.start(t);o.stop(t+1.2);o2.stop(t+1.2);}catch(e){}
+}
+const lit=new Set();
+function press(i,src){
+  if(i<0||i>26)return;
+  lit.add(i);$("#glow"+i).setAttribute("opacity","1");$("#pad"+i).classList.add("on");$("#pad"+i).style.setProperty("--h",hue(i));
+  $("#what").textContent=out(i,true);$("#blip").setAttribute("fill",hue(i));
+  if(mode==="midi"&&src!=="ext")tone(NOTES[i]); else if(mode==="midi"&&src==="ext"&&soundOn)tone(NOTES[i]);
+}
+function release(i){
+  if(!lit.has(i))return;lit.delete(i);
+  $("#glow"+i).setAttribute("opacity","0");$("#pad"+i).classList.remove("on");
+  if(!lit.size)$("#blip").setAttribute("fill","#3D3763");
+}
+svg.addEventListener("pointerdown",e=>{const p=e.target.closest(".pad");if(!p)return;e.preventDefault();const i=+p.dataset.i;press(i);
+  const up=()=>{release(i);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up)};
+  window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
+svg.addEventListener("keydown",e=>{const p=e.target.closest(".pad");if(p&&(e.key==="Enter"||e.key===" ")){e.preventDefault();const i=+p.dataset.i;press(i);setTimeout(()=>release(i),250)}});
+document.addEventListener("keydown",e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.target.closest("input,textarea,select,dialog,.pad"))return;const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0&&$("#top").getBoundingClientRect().bottom>0){press(i);}});
+document.addEventListener("keyup",e=>{const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)release(i)});
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function rainbow(){if(RM)return;for(let i=0;i<27;i++){const t1=setTimeout(()=>{const g=$("#glow"+i);g.setAttribute("opacity",".9");setTimeout(()=>{if(!lit.has(i))g.setAttribute("opacity","0")},260)},i*45)}}
+function doReset(){rainbow();$("#what").textContent="Reset: re-learning what 'not touched' looks like";$("#hint").textContent="On the real board, press reset whenever you clip on something new, with nobody touching anything."}
+$("#resetBtn").addEventListener("click",doReset);$("#resetBtn").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();doReset()}});
+setTimeout(rainbow,500);
+$$(".modes button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;$$(".modes button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#hint").textContent=HINTS[mode];$("#what").textContent="Tap a gold pad"}));
+$("#soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",soundOn);e.currentTarget.textContent=soundOn?"Sound on":"Sound off"});
+$("#midiBtn").addEventListener("click",async e=>{
+  const msg=$("#midiMsg"),btn=e.currentTarget;
+  if(!navigator.requestMIDIAccess){msg.textContent="This browser can't use Web MIDI. Try Chrome, Edge or Opera.";return}
+  try{const acc=await navigator.requestMIDIAccess();let n=0;
+    const hook=()=>{n=0;acc.inputs.forEach(inp=>{n++;inp.onmidimessage=m=>{const[s,d,v]=m.data,c=s&240,i=NOTES.indexOf(d);if(i<0)return;if(c===144&&v>0){mode==="midi"||$('[data-m=midi]').click();press(i,"ext")}else if(c===128||(c===144&&v===0))release(i)}})};
+    hook();acc.onstatechange=hook;btn.classList.add("on");btn.textContent=n?"SPOKE connected":"Listening for MIDI";
+    msg.textContent=n?"Touch your real board: the matching pad lights here.":"No MIDI device yet. Plug SPOKE in; it will be picked up automatically.";
+  }catch(err){msg.textContent="MIDI access was blocked here. Open this page in its own Chrome or Edge tab, or use the Play page on spokeboard.com."}
+});
+
+/* ---------- abilities ---------- */
+const ico=(c,d)=>`<div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></div>`;
+const ABIL=[
+ ["Touch almost anything","Fruit, metal, plants, water, pencil graphite, conductive thread and paint. Even wood or card works with foil hidden behind.","#F27AA8",'<path d="M9 11V5a2 2 0 0 1 4 0v6m0-2a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-3a2 2 0 0 1 3-2l2 2"/>'],
+ ["Plays music instantly","Shows up as a USB-MIDI instrument with no drivers. 27 notes, polyphonic, every note editable, ready for any music software.","#FF8466",'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
+ ["Becomes a keyboard or mouse","Switch to keyboard and mouse mode to control games, Scratch, slides, websites or make a single big accessibility switch.","#6CB4EA",'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/>'],
+ ["Talks to code over serial","Send raw sensor values to Python, p5.js or a data logger to graph, investigate and build custom behaviour.","#4FD1C0",'<path d="M4 17l6-6-6-6M12 19h8"/>'],
+ ["Lights up","27 RGB LEDs, one per pad. Pupils can recolour them, make them react to touch or show which pad does what.","#F2C94C",'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+ ["Code you can open in Notepad","The board appears as a USB drive with one file, code.py. Edit it in Notepad, TextEdit or Thonny, save, and it restarts with your changes.","#F27AA8",'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14l-2 2 2 2M15 14l2 2-2 2"/>'],
+ ["Web tools instead of software installs","Around 20 free pages for sounds, synths, drums, video, games, stories and code. Nothing to install, no DAW needed. See them all below.","#FF8466",'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>'],
+ ["Grows with your pupils","From a five-minute fruit demo in Reception to soldering, enclosures and custom firmware at A-level and university.","#6CB4EA",'<path d="M3 20h18M6 16v4M11 11v9M16 6v14"/>'],
+ ["Open source","Hardware and CircuitPython firmware are open. Pupils can see exactly how a real product works and adapt it.","#4FD1C0",'<path d="M12 2a10 10 0 0 0-3 19.5v-5a3 3 0 1 1 6 0v5A10 10 0 0 0 12 2z"/>']];
+$("#abil").innerHTML=ABIL.map(a=>`<div class="card">${ico(a[2],a[3])}<h3>${a[0]}</h3><p>${a[1]}</p></div>`).join("");
+
+const MATS=[
+ ["Banana","yes","Fruit is mostly water with dissolved salts, so it holds charge well. The classic first demo."],
+ ["Apple or orange","yes","Juicy fruit works well. Push the clip into the skin for a good contact."],
+ ["Potato or cucumber","yes","Vegetables with high water content behave just like fruit."],
+ ["Fresh plant leaf","yes","Living plants contain water and ions. Wilted or dried leaves work much less well."],
+ ["Metal spoon or keys","yes","Metals are excellent conductors: electrons move freely through them."],
+ ["Kitchen foil","yes","Cheap, cuttable and great for big touch plates and hidden backings."],
+ ["Copper tape","yes","Sticks to paper and card, makes visible circuit tracks and needs no drying time."],
+ ["Pencil drawing","yes","Graphite conducts. Use a soft pencil (6B or softer) and shade thickly and solidly."],
+ ["Conductive thread or fabric","yes","Sew touch points into textiles, costumes and soft toys."],
+ ["Conductive paint","yes","Paint touch areas onto paper or walls. Let it dry fully before testing."],
+ ["Bowl of water","yes","Clip a wire into the water and touch the surface. Salt water works even better."],
+ ["Playdough or salt dough","yes","The salt makes it conductive, so pupils can sculpt their own buttons."],
+ ["A person","yes","You are mostly salty water. Hold a clip and let a friend touch your hand, or make a human chain."],
+ ["Wood","back","Wood won't sense on its own, but put foil or copper tape behind a thin piece and the touch passes through."],
+ ["Paper or card","back","Draw on it in graphite, or hide a foil shape behind it. Great for posters and books."],
+ ["Plastic or glass","back","Thin plastic or glass with a conductive plate behind works, which is useful for wipe-clean exhibits."],
+ ["Dry pasta or rice","no","Dry food has almost no free charge carriers. A good surprise in a predict-and-test lesson."],
+ ["Rubber or an eraser","no","Rubber is an insulator. It's why cables are coated in it."],
+ ["Cotton fabric","no","Ordinary fabric is an insulator. Stitch conductive thread through it instead."]];
+const V={yes:["Works","v-yes"],back:["Works with a backing","v-back"],no:["Won't sense","v-no"]};
+$("#matlist").innerHTML=MATS.map((m,i)=>`<button data-i="${i}" aria-pressed="false">${m[0]}</button>`).join("");
+$("#matlist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$$("#matlist button").forEach(x=>x.setAttribute("aria-pressed",x===b));const m=MATS[+b.dataset.i];
+ const cg=$("#clipguy");cg.classList.remove("bite");void cg.offsetWidth;cg.classList.add("bite");cg.dataset.v=m[1];
+ $("#matres").innerHTML=`<span class="tag">${esc(m[0])}</span><div class="verdict ${V[m[1]][1]}">${V[m[1]][0]}</div><p>${esc(m[2])}</p><p style="font-size:14px;color:var(--mute);margin:0">Remember: press reset on SPOKE after clipping on something new.</p>`});
+
+/* ---------- science meter ---------- */
+const MAX=12000,BASE=760,THR=1500;
+const pct=v=>Math.max(3,v/MAX*100);
+$("#thr").style.left=pct(THR)+"%";$("#thrlab").style.left=pct(THR)+"%";
+let cur=BASE,target=BASE,raf=0;
+function animate(){cur+= (target-cur)*.12; if(Math.abs(target-cur)<5)cur=target;
+ $("#cnt").textContent=Math.round(cur).toLocaleString("en-GB");$("#fill").style.width=pct(cur)+"%";
+ const on=cur>THR;$("#sstate").textContent=on?"Touched: signal sent to the computer":"Not touched: no signal sent";$("#sstate").style.color=on?"#F2C94C":"#F1EDF8";
+ if(cur!==target)raf=requestAnimationFrame(animate)}
+const hold=$("#hold");
+const setT=on=>{target=on?9600:BASE+Math.random()*120;hold.classList.toggle("down",on);cancelAnimationFrame(raf);raf=requestAnimationFrame(animate)};
+hold.addEventListener("pointerdown",e=>{e.preventDefault();setT(true)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>hold.addEventListener(ev,()=>setT(false)));
+hold.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();setT(true)}});
+hold.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")setT(false)});
+animate();
+
+/* ---------- try-it widgets ---------- */
+let curL=null,cleans=[];
+function cleanup(){cleans.forEach(f=>{try{f()}catch(e){}});cleans=[]}
+const getAC=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac};
+const wget=(l,k,d)=>store.get("w."+l.id+"."+k,d),wset=(l,k,v)=>store.set("w."+l.id+"."+k,v);
+const note=t=>`<p class="wnote">${t}</p>`;
+const WG={};
+WG.predict=(el,l)=>{
+ const items=[0,2,4,7,10,11,12,13,14,16,17,18].map(i=>MATS[i]);
+ let pr=wget(l,"p",{}),rev=false;
+ const r=()=>{let sc=0,n=0;
+  el.innerHTML=`<p>Project this and let the class vote on each material before testing it with SPOKE. Then reveal the answers.</p><div class="wbox scroll"><table class="wt"><thead><tr><th>Material</th><th>Prediction</th><th>Result</th></tr></thead><tbody>${items.map((m,i)=>{const truth=m[1]==="yes";const p=pr[i];if(rev&&p!==undefined){n++;if(p===truth)sc++}
+  return `<tr><td>${esc(m[0])}</td><td><span class="tg"><button data-pi="${i}" data-v="1" aria-pressed="${p===true}">Works</button><button data-pi="${i}" data-v="0" aria-pressed="${p===false}">Won't</button></span></td><td>${rev?`<span class="${truth?"ok":"bad"}">${truth?"Works":m[1]==="back"?"Only with foil behind":"Won't sense"}</span>${p!==undefined?(p===truth?" ✓":" ✗"):""}`:"?"}</td></tr>`}).join("")}</tbody></table></div>
+  <div class="wrow"><button class="btn pri" id="wRev">${rev?"Hide results":"Reveal results"}</button><button class="btn" id="wClr">Clear predictions</button>${rev&&n?`<b>${sc} of ${n} predictions correct</b>`:""}</div>${note("Results are typical classroom outcomes. Your own tests are the real answer, and surprises are good discussion points.")}`};
+ el.addEventListener("click",e=>{const b=e.target.closest("[data-pi]");if(b){pr[b.dataset.pi]=b.dataset.v==="1";wset(l,"p",pr);r();return}
+  if(e.target.id==="wRev"){rev=!rev;r()}if(e.target.id==="wClr"){pr={};rev=false;wset(l,"p",pr);r()}});r()};
+WG.pencil=(el,l)=>{
+ const G=["4H","2H","HB","2B","4B","6B","8B","9B"],C=["Light","Medium","Solid and shiny"];let g=5,c=2;
+ const r=()=>{const s=g/7*.6+c/2*.4,w=Math.round(s*100),v=s>=.62?["Should work reliably","ok"]:s>=.42?["Patchy: may need reset or heavier shading","bad"]:["Unlikely to trigger","bad"];
+  el.querySelector("#pv").innerHTML=`<div class="track" style="background:var(--panel)"><div class="fill" style="width:${w}%"></div></div><p style="margin:10px 0 0" class="${v[1]}">${v[0]}</p>`};
+ el.innerHTML=`<p>Before drawing, ask pupils to predict which pencil and shading will work. Use this as the class prediction tool, then test for real.</p><div class="wbox wform"><label>Pencil grade: <span id="gv">6B</span><input type="range" min="0" max="7" value="5" id="gr" aria-label="Pencil grade"></label><label>Shading<select id="cv">${C.map((x,i)=>`<option value="${i}" ${i===2?"selected":""}>${x}</option>`).join("")}</select></label><div id="pv"></div></div>${note("An illustrative guide: softer pencils lay down more graphite, which conducts. Hard pencils contain more clay.")}`;
+ el.querySelector("#gr").addEventListener("input",e=>{g=+e.target.value;el.querySelector("#gv").textContent=G[g];r()});
+ el.querySelector("#cv").addEventListener("change",e=>{c=+e.target.value;r()});r()};
+WG.chain=(el,l)=>{
+ el.innerHTML=`<p>Before the starter, ask: how many people can we add before the pad stops noticing? Move the slider as pupils join.</p><div class="meter"><div class="row"><div class="lab"><span>People in the chain: <b id="cn">1</b></span><b id="cs"></b></div><div class="track"><div class="fill" id="cf"></div><div class="thr" style="left:12.5%"></div><div class="thrlab" style="left:12.5%">threshold</div></div></div><div class="state" id="cst"></div>
+ <div class="wform" style="margin-top:14px"><input type="range" min="1" max="20" value="1" id="cr" aria-label="People in chain"><label style="color:#F1EDF8;display:flex;gap:8px;align-items:center"><input type="checkbox" id="cg" style="width:24px;min-height:24px"> Everyone wearing gloves</label></div></div>${note("Illustrative: real results depend on the room, the floor and how the chain holds hands. Try it and compare.")}`;
+ const r=()=>{const n=+el.querySelector("#cr").value,gl=el.querySelector("#cg").checked,s=gl?400:Math.round(9000/(1+.3*(n-1)));el.querySelector("#cn").textContent=n;el.querySelector("#cs").textContent=s.toLocaleString("en-GB");
+  el.querySelector("#cf").style.width=Math.max(3,s/12000*100)+"%";const on=s>1500;el.querySelector("#cst").textContent=on?"The note plays":"Too weak: no note";el.querySelector("#cst").style.color=on?"#F2C94C":"#FF8466"};
+ el.querySelector("#cr").addEventListener("input",r);el.querySelector("#cg").addEventListener("change",r);r()};
+WG.planner=(el,l)=>{
+ const keyDefault=l.id==="game";const ph={poster:["Sun","River","Bird","Tree"],story:["Wolf knocks","Door creaks","Pigs squeal"],sensory:["Leaf","Foil square","Banana"],map:["School","Park","Church","River"],rocket:["Left","Right","Thrust"],game:["Up","Down","Left","Right","Jump"],exhibit:["Intro","Object 1","Object 2"],revise:["Key idea 1","Key idea 2"],science:["Sun","Earth","Moon"]}[l.id]||["Touch spot 1"];
+ let s=wget(l,"s",null)||{key:keyDefault,rows:ph.map(p=>({t:p,k:keyDefault?({Up:"↑",Down:"↓",Left:"←",Right:"→",Jump:"Space"}[p]||""):""}))};
+ const save=()=>wset(l,"s",s);
+ const r=()=>{el.innerHTML=`<p>Plan every touch spot before building, then print or copy the list as labels for the back of the project. Pad numbers follow the board's order, starting at pad 1.</p>
+ <div class="wrow" style="margin:0 0 10px"><span class="tg"><button data-m="0" aria-pressed="${!s.key}">Sounds (MIDI)</button><button data-m="1" aria-pressed="${s.key}">Keyboard keys</button></span></div>
+ <div class="wbox scroll"><table class="wt stack"><thead><tr><th>Pad</th><th>Pin</th><th>${s.key?"Key":"Default note"}</th><th>What it is</th></tr></thead><tbody>${s.rows.map((x,i)=>`<tr><td><b>${i+1}</b></td><td class="mono">${PINS[i]==="VOLTAGE_MONITOR"?"VM":PINS[i]}</td><td>${s.key?`<input data-k="${i}" value="${esc(x.k)}" aria-label="Key for pad ${i+1}" style="max-width:110px">`:`${NOTES[i]} (${nname(NOTES[i])})`}</td><td><input data-t="${i}" value="${esc(x.t)}" aria-label="Label for pad ${i+1}"></td></tr>`).join("")}</tbody></table></div>
+ <div class="wrow"><button class="btn" id="pAdd" ${s.rows.length>=27?"disabled":""}>Add a spot</button><button class="btn" id="pDel" ${s.rows.length<=1?"disabled":""}>Remove last</button><button class="btn pri" id="pCopy">Copy label list</button></div>
+ ${note(s.key?"Set these keys with the Board Configurator (see the SPOKE pages tab).":"On SPOKE-mini, check the pad numbers against your PCB's labels.")}`};
+ el.addEventListener("input",e=>{const t=e.target;if(t.dataset.t!==undefined)s.rows[+t.dataset.t].t=t.value;if(t.dataset.k!==undefined)s.rows[+t.dataset.k].k=t.value;save()});
+ el.addEventListener("click",e=>{const m=e.target.closest("[data-m]");if(m){s.key=m.dataset.m==="1";save();r();return}
+  if(e.target.id==="pAdd"){s.rows.push({t:"",k:""});save();r()}if(e.target.id==="pDel"){s.rows.pop();save();r()}
+  if(e.target.id==="pCopy")copy(l.t+": pad plan\n"+s.rows.map((x,i)=>`Pad ${i+1} (${PINS[i]}) · ${s.key?"key "+(x.k||"?"):"note "+NOTES[i]} · ${x.t||"unlabelled"}`).join("\n"))});r()};
+WG.scale=(el,l)=>{
+ const SC={"Major":[0,2,4,5,7,9,11],"Natural minor":[0,2,3,5,7,8,10],"Major pentatonic":[0,2,4,7,9],"Minor pentatonic":[0,3,5,7,10],"Blues":[0,3,5,6,7,10],"Dorian":[0,2,3,5,7,9,10],"Chromatic":[0,1,2,3,4,5,6,7,8,9,10,11]};
+ el.innerHTML=`<p>Build a new set of notes for the board, hear it, then paste the list into code.py in place of the default note numbers, or use the custom scales in the SPOKE Code Playground.</p>
+ <div class="wbox wform"><div class="two"><label>Starting note<select id="sRoot">${NN.map((n,i)=>`<option value="${i}">${n}</option>`).join("")}</select></label><label>Octave<select id="sOct">${[1,2,3,4].map(o=>`<option ${o===2?"selected":""}>${o}</option>`).join("")}</select></label></div>
+ <div class="two"><label>Scale<select id="sSc">${Object.keys(SC).map(k=>`<option>${k}</option>`).join("")}</select></label><label>Board<select id="sB"><option value="27">SPOKE (27 pads)</option><option value="26">SPOKE-mini (26 pads)</option></select></label></div>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sHi" checked style="width:22px;min-height:22px"> Pad 1 highest, like the default code</label>
+ <div class="notes" id="sN"></div><pre class="code" id="sC"></pre>
+ <div class="wrow"><button class="btn pri" id="sPlay">Play the scale</button><button class="btn" id="sCopy">Copy note list</button></div></div>${note("MIDI note 60 is middle C. Notes above 108 or below 21 are left out because most sounds can't play them.")}`;
+ let cur=[];
+ const r=()=>{const root=+el.querySelector("#sRoot").value+12*(+el.querySelector("#sOct").value+1),iv=SC[el.querySelector("#sSc").value],n=+el.querySelector("#sB").value;cur=[];
+  for(let o=0;cur.length<n&&o<12;o++)for(const x of iv){const v=root+o*12+x;if(cur.length<n&&v<=108)cur.push(v)}
+  if(el.querySelector("#sHi").checked)cur.reverse();
+  el.querySelector("#sN").innerHTML=cur.map((v,i)=>`<button data-n="${v}" title="Pad ${i+1}">${nname(v)}</button>`).join("");el.querySelector("#sC").textContent="["+cur.join(", ")+"]"};
+ el.addEventListener("change",r);
+ el.addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)tone(+b.dataset.n);
+  if(e.target.id==="sCopy")copy("["+cur.join(", ")+"]");
+  if(e.target.id==="sPlay"){const seq=[...cur].sort((a,b)=>a-b).slice(0,16);seq.forEach((v,i)=>{const t=setTimeout(()=>tone(v),i*180);cleans.push(()=>clearTimeout(t))})}});r()};
+WG.switch=(el,l)=>{
+ el.innerHTML=`<p>Set one SPOKE pad to <b>Space</b> or a <b>mouse click</b> in the Board Configurator and clip on a big foil switch. Then pupils play using only that switch. Wait for green, then hit it as fast as you can.</p>
+ <button class="react" id="rb">Press Space or tap here to start</button><div class="wrow" id="rres"></div>${note("Talk about it afterwards: how would the game need to change for someone who needs more time? Is speed a fair test?")}`;
+ const b=el.querySelector("#rb");let st="idle",t0=0,tm=0,times=[];
+ const show=()=>{el.querySelector("#rres").innerHTML=times.length?`<b>Last: ${times[times.length-1]} ms</b><span>Best: ${Math.min(...times)} ms</span><span>Average of ${times.length}: ${Math.round(times.reduce((a,b)=>a+b,0)/times.length)} ms</span><button class="btn" id="rclr">Reset scores</button>`:""};
+ const hit=()=>{if(st==="idle"){st="wait";b.className="react wait";b.textContent="Wait for green…";tm=setTimeout(()=>{st="go";b.className="react now";b.textContent="NOW!";t0=performance.now()},1500+Math.random()*2500)}
+  else if(st==="wait"){clearTimeout(tm);st="idle";b.className="react";b.textContent="Too early! Press to try again"}
+  else if(st==="go"){times.push(Math.round(performance.now()-t0));st="idle";b.className="react";b.textContent="Press to go again";show()}};
+ b.addEventListener("click",hit);
+ const kd=e=>{if(e.code==="Space"&&!e.repeat&&!e.target.closest("input,textarea,select")){e.preventDefault();hit()}};dlg.addEventListener("keydown",kd);
+ el.addEventListener("click",e=>{if(e.target.id==="rclr"){times=[];show()}});
+ cleans.push(()=>{clearTimeout(tm);dlg.removeEventListener("keydown",kd)})};
+WG.noise=(el,l)=>{
+ el.innerHTML=`<p>A simulated sensor trace, like the one on the Debugging and Threshold Calibration page. Change the setup and threshold, hold Touch, and count false triggers and misses. Then repeat the investigation with a real board.</p>
+ <div class="wbox wform"><div class="two"><label>Cable length<select id="nL"><option value="1">Short clip</option><option value="2.5">1 m wire</option><option value="5">3 m wire</option></select></label><label>Touch object<select id="nS"><option value="1">Large foil plate</option><option value=".55">Coin</option><option value=".25">Thin wire end</option></select></label></div>
+ <label>Threshold: <span id="nTv"></span><input type="range" id="nT" min="800" max="6000" step="50" value="1500"></label>
+ <div class="wfig"><canvas id="nc"></canvas></div><button class="holdbtn" id="nH" style="margin-top:10px">Hold to touch</button><div class="wrow" id="nR"></div></div>${note("Simulated numbers based on typical SPOKE readings: idle around 700–1,000, touches in the thousands. Longer wires add noise and smaller objects give weaker touches.")}`;
+ const cv=el.querySelector("#nc"),hb=el.querySelector("#nH");let data=[],touch=false,fa=0,miss=0,raf=0,prevF=false,lastT=0;
+ hb.addEventListener("pointerdown",e=>{e.preventDefault();touch=true;hb.classList.add("down")});["pointerup","pointerleave","pointercancel"].forEach(v=>hb.addEventListener(v,()=>{touch=false;hb.classList.remove("down")}));
+ const tick=ts=>{raf=requestAnimationFrame(tick);if(ts-lastT<33)return;lastT=ts;
+  const L=+el.querySelector("#nL").value,S=+el.querySelector("#nS").value,T=+el.querySelector("#nT").value;el.querySelector("#nTv").textContent=T;
+  const prev=data.length?data[data.length-1].v:800,base=800+(Math.random()-.5)*90*L+(Math.random()<.02*L?Math.random()*700*L:0),tgt=touch?800+8500*S/(1+.15*(L-1)):base;
+  const v=prev+(tgt-prev)*(touch?.35:.6)+(touch?(Math.random()-.5)*120*L:0);data.push({v,t:touch});if(data.length>240)data.shift();
+  const f=v>T&&!touch;if(f&&!prevF)fa++;prevF=f;if(touch&&v<T&&data.length>3&&data[data.length-4].t)miss++;
+  const W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;const x=cv.getContext("2d");x.clearRect(0,0,W,H);
+  const y=val=>H-8-(Math.min(val,10500)/10500)*(H-16);x.fillStyle="rgba(255,107,138,.07)";x.fillRect(0,0,W,y(T));x.strokeStyle="#FF8466";x.setLineDash([5,4]);x.beginPath();x.moveTo(0,y(T));x.lineTo(W,y(T));x.stroke();x.setLineDash([]);
+  x.strokeStyle="#F2C94C";x.lineWidth=2;x.beginPath();data.forEach((d,i)=>{const px=i/239*W;i?x.lineTo(px,y(d.v)):x.moveTo(px,y(d.v))});x.stroke();
+  el.querySelector("#nR").innerHTML=`<span class="bad">False triggers: ${fa}</span><span>Missed touch frames: ${miss}</span><button class="btn" id="nZ">Reset counts</button>`};
+ el.addEventListener("click",e=>{if(e.target.id==="nZ"){fa=0;miss=0}});
+ raf=requestAnimationFrame(tick);cleans.push(()=>cancelAnimationFrame(raf))};
+WG.solder=(el,l)=>{
+ let on=wget(l,"on",{});const r=()=>{const parts=[...Array(26)].map((_,i)=>"R"+(i+1)).concat(["Pico","Tested"]),n=parts.filter(p=>on[p]).length;
+ const bt=p=>`<button data-sp="${p}" class="${on[p]?"on":""}" aria-pressed="${!!on[p]}">${p}</button>`;
+ el.innerHTML=`<p>Each pupil or pair ticks off every joint as they solder it. Project it for the class, or open it on a tablet at each bench.</p><figure class="kitfig"><img src="img/kit-pcb.webp" alt="The SPOKE-mini PCB: R1 to R13 down the left, R14 to R26 down the right, and the Pico footprint in the middle" loading="lazy"><figcaption>Your PCB: R1–R13 on the left, R14–R26 on the right, Pico in the middle.</figcaption></figure>
+ <div class="pcb"><div class="col">${parts.slice(0,13).map(bt).join("")}</div><div class="col" style="grid-template-rows:1fr auto"><button data-sp="Pico" class="pico ${on.Pico?"on":""}" aria-pressed="${!!on.Pico}">Raspberry Pi Pico</button>${bt("Tested")}</div><div class="col">${parts.slice(13,26).map(bt).join("")}</div></div>
+ <div class="prog"><i style="width:${n/28*100}%"></i></div><div class="wrow" style="margin-top:0"><b>${n} of 28 done</b><button class="btn" id="sClr">Start a new board</button></div>${note("Layout is a guide: match each resistor to the label printed on your PCB. Fix a missed pad by reheating that resistor's joints.")}`};
+ el.addEventListener("click",e=>{const b=e.target.closest("[data-sp]");if(b){on[b.dataset.sp]=!on[b.dataset.sp];wset(l,"on",on);r()}if(e.target.id==="sClr"){on={};wset(l,"on",on);r()}});r()};
+WG.brief=(el,l)=>{
+ const F=[["who","Who is it for?","A Year 3 pupil with limited hand strength"],["task","What do they need to do?","Play along in music lessons with their class"],["where","Where will it be used?","Classroom desk, moved between rooms"],["out","What will SPOKE send?","",["MIDI notes","Keyboard keys","Mouse moves and clicks","A mix"]],["mat","Touch materials","Large foil plates under wipe-clean acrylic"],["must","Must haves","No force needed, safe edges, cable tidy"],["test","How will we know it works?","They can play 4 notes in time, unaided, for 2 minutes"]];
+ let s=wget(l,"b",{});
+ el.innerHTML=`<p>Fill this in with pupils, or their client, to turn a first idea into a clear design brief. It's saved in this browser as you type.</p><div class="wbox wform">${F.map(f=>`<label>${f[1]}${f[3]?`<select data-b="${f[0]}">${f[3].map(o=>`<option ${s[f[0]]===o?"selected":""}>${o}</option>`).join("")}</select>`:`<input data-b="${f[0]}" placeholder="e.g. ${esc(f[2])}" value="${esc(s[f[0]]||"")}">`}</label>`).join("")}
+ <pre class="code" id="bOut"></pre><div class="wrow"><button class="btn pri" id="bCopy">Copy brief</button><button class="btn" id="bClr">Clear</button></div></div>`;
+ const txt=()=>`DESIGN BRIEF: ${l.t}\nFor: ${s.who||"…"}\nNeed: ${s.task||"…"}\nSetting: ${s.where||"…"}\nSPOKE output: ${s.out||"MIDI notes"}\nTouch materials: ${s.mat||"…"}\nMust haves: ${s.must||"…"}\nSuccess looks like: ${s.test||"…"}`;
+ const r=()=>el.querySelector("#bOut").textContent=txt();
+ el.addEventListener("input",e=>{const k=e.target.dataset.b;if(k){s[k]=e.target.value;wset(l,"b",s);r()}});el.addEventListener("change",e=>{const k=e.target.dataset.b;if(k){s[k]=e.target.value;wset(l,"b",s);r()}});
+ el.addEventListener("click",e=>{if(e.target.id==="bCopy")copy(txt());if(e.target.id==="bClr"){s={};wset(l,"b",s);el.querySelectorAll("[data-b]").forEach(i=>{if(i.tagName==="INPUT")i.value="";else i.selectedIndex=0});r()}});r()};
+WG.prompt=(el,l)=>{
+ el.innerHTML=`<p>Pupils fill in their spec, and this builds a first prompt to give an AI assistant. The lesson is about improving the prompt, so keep each version.</p><div class="wbox wform">
+ <label>Type of page<select id="aT"><option>a reaction game</option><option>a musical instrument page</option><option>an accessible menu navigator</option></select></label>
+ <label>Describe it<input id="aD" placeholder="e.g. a frog jumps over logs; touching makes it jump"></label>
+ <label>Keys SPOKE will send<input id="aK" value="ArrowLeft, ArrowRight, Space"></label>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="aA" checked style="width:22px;min-height:22px"> Large text and high contrast</label>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="aP" style="width:22px;min-height:22px"> No time pressure (works for slower inputs)</label>
+ <pre class="code" id="aO"></pre><div class="wrow"><button class="btn pri" id="aC">Copy prompt</button></div></div>`;
+ const g=()=>`Build ${el.querySelector("#aT").value} as a single HTML file with inline CSS and JavaScript and no external libraries. ${el.querySelector("#aD").value||"[describe what happens]"}. It must be fully controlled by these keyboard keys only: ${el.querySelector("#aK").value}. Show the controls on screen.${el.querySelector("#aA").checked?" Use large text and high-contrast colours.":""}${el.querySelector("#aP").checked?" Avoid anything that depends on reacting quickly.":""} Explain how to change the keys at the top of the code.`;
+ const r=()=>el.querySelector("#aO").textContent=g();el.addEventListener("input",r);el.addEventListener("change",r);el.addEventListener("click",e=>{if(e.target.id==="aC")copy(g())});r()};
+WG.beats=(el,l)=>{
+ const R=[["Kick",0],["Snare",1],["Hat",2],["Clap",3]];let pat=wget(l,"pat",null)||[[0,6,10],[4,12],[0,2,4,6,8,10,12,14],[12]].map(a=>Array.from({length:16},(_,i)=>a.includes(i)));
+ let bpm=136,pos=-1,tm=0;
+ const hitS=k=>{try{const a=getAC(),t=a.currentTime,g=a.createGain();g.connect(a.destination);
+  if(k===0){const o=a.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);o.start(t);o.stop(t+.3);return}
+  const len=k===2?.05:.18,b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=a.createBufferSource(),f=a.createBiquadFilter();s.buffer=b;f.type=k===2?"highpass":"bandpass";f.frequency.value=k===2?7000:k===1?1800:1100;
+  g.gain.setValueAtTime(k===2?.25:.5,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f);f.connect(g);s.start(t)}catch(e){}};
+ const r=()=>{el.innerHTML=`<p>Build a pattern here, then recreate it live on SPOKE with the Amen Break Splicer or One-Shot Drum Kit. Each row is like one pad: tap a row name to hear it.</p>
+ <div class="wbox"><div class="scroll"><div class="beat">${R.map(([n,k])=>`<button class="rl" data-hit="${k}">${n}</button>${pat[k].map((v,i)=>`<button class="st ${v?"on":""}" data-c="${k},${i}" aria-label="${n} step ${i+1}" aria-pressed="${v}"></button>`).join("")}`).join("")}</div></div>
+ <div class="wrow"><button class="btn pri" id="bp">${tm?"Stop":"Play"}</button><label style="display:flex;gap:8px;align-items:center;font-weight:800">Tempo <input type="range" min="70" max="180" value="${bpm}" id="bt" style="width:140px"> <span id="btv">${bpm}</span> BPM</label><button class="btn" id="bx">Clear</button></div></div>`};
+ const step=()=>{pos=(pos+1)%16;R.forEach(([,k])=>{if(pat[k][pos])hitS(k)});el.querySelectorAll(".st.now").forEach(x=>x.classList.remove("now"));el.querySelectorAll(`[data-c$=",${pos}"]`).forEach(x=>x.classList.add("now"))};
+ const stop=()=>{clearInterval(tm);tm=0;pos=-1};
+ el.addEventListener("click",e=>{const c=e.target.closest("[data-c]");if(c){const[k,i]=c.dataset.c.split(",").map(Number);pat[k][i]=!pat[k][i];wset(l,"pat",pat);c.classList.toggle("on");c.setAttribute("aria-pressed",pat[k][i]);if(pat[k][i])hitS(k);return}
+  const h=e.target.closest("[data-hit]");if(h)hitS(+h.dataset.hit);
+  if(e.target.id==="bp"){if(tm){stop();e.target.textContent="Play"}else{getAC();tm=setInterval(step,60000/bpm/4);e.target.textContent="Stop"}}
+  if(e.target.id==="bx"){pat=pat.map(r=>r.map(()=>false));wset(l,"pat",pat);stop();r()}});
+ el.addEventListener("input",e=>{if(e.target.id==="bt"){bpm=+e.target.value;el.querySelector("#btv").textContent=bpm;if(tm){clearInterval(tm);tm=setInterval(step,60000/bpm/4)}}});
+ r();cleans.push(stop)};
+
+/* ---------- library ---------- */
+const STAGES=["EYFS & KS1","KS2","KS3","KS4","KS5 & FE","University"];
+const L=[
+{id:"fruit",f:"one",t:"Fruit and veg orchestra",st:["EYFS & KS1","KS2","KS3"],su:["Science","Music"],time:"45–60 min",b:"SPOKE",
+ s:"Pupils clip fruit and vegetables to SPOKE, discover which ones play notes and perform a group piece.",
+ o:["Know that some materials let electricity flow and some don't","Make predictions and test them fairly","Work together to perform a simple piece"],
+ m:["SPOKE board and USB-C cable","Laptop with Chrome or Edge open on spokeboard.com/play","Crocodile clips","Fruit and veg: bananas, apples, potatoes, cucumbers, a lemon"],
+ st2:["Show SPOKE playing a note when you touch a pad, then ask: what else could be a button?","Groups predict which foods will work and record their guesses","Clip one food to each pad and press reset","Test each food and record what happened","Discuss why juicy foods work (water and salts) and dry ones don't","Assign each group a food and perform a call-and-response or simple tune"],
+ tp:["Keep the clips from touching each other or they'll trigger together","One child touches at a time while testing to keep results clear"],
+ x:["Try cut versus whole fruit","Compare a fresh and a dried fruit","Record each food's note into the audio playground and swap sounds"]},
+{id:"cond",f:"one",t:"Conductor or insulator? Investigation",st:["KS2","KS3"],su:["Science"],time:"50–60 min",b:"SPOKE",
+ s:"A fair-test investigation where SPOKE's lights and sounds make the results instant and obvious.",
+ o:["Classify materials as conductors or insulators","Plan and run a fair test","Explain results using ideas about charge"],
+ m:["SPOKE and laptop","Crocodile clips","A tray of materials: foil, spoon, pencil, rubber, wood, plastic, paper, pasta, water"],
+ st2:["Recap circuits and what a conductor is","Pupils predict and sort the tray into two groups","Test each material clipped to the same pad, pressing reset each time","Record results in a table: lit/sound or nothing","Find the surprises: graphite, water, people","Try wood and card with foil behind and discuss why it now works"],
+ tp:["Using the same pad each time keeps the test fair","The 'Will it work with' tool above is a handy answer key"],
+ x:["Test the same material at different sizes","Salt water versus tap water","Write a conclusion explaining capacitive sensing in their own words"]},
+{id:"chain",f:"one",t:"Human chain circuit",st:["EYFS & KS1","KS2","KS3","KS4"],su:["Science","Music","PSHE"],time:"15–20 min",b:"SPOKE",
+ s:"A quick starter: the class becomes the circuit. Hold hands, touch the pad, and see how far the signal travels.",
+ o:["Experience the body as a conductor","Notice what breaks a connection","Build curiosity for a longer lesson"],
+ m:["SPOKE and laptop with sound","One crocodile clip and a foil handle"],
+ st2:["One pupil holds the foil handle clipped to a pad","A second pupil touches the first one's hand: does it play?","Add pupils one at a time, holding hands","Find out what happens when one pair lets go","Try with gloves on","Discuss what that tells us about our bodies"],
+ tp:["Sensitivity drops as the chain grows. That's a talking point, not a failure","Press reset with the first pupil already holding the handle if it triggers on its own"],
+ x:["Give each pupil their own pad and make a 'human keyboard'"]},
+{id:"poster",f:"one",t:"Copper-tape talking poster",st:["KS2","KS3"],su:["Art & Design","English","Science"],time:"60–90 min",b:"SPOKE",
+ s:"Pupils design a poster where touching parts of the picture plays recorded sounds or narration.",
+ o:["Plan a circuit route on paper","Use copper tape accurately","Combine visual design with sound"],
+ m:["SPOKE and laptop with the audio playground","A3 card, copper tape, scissors","Crocodile clips","Pens and paint"],
+ st2:["Choose a theme: a habitat, a poem, a historical scene","Sketch the picture and mark 4–8 touch spots","Plan tape routes from each spot to the poster edge so they never cross","Lay copper tape, pressing firmly and overlapping at corners","Clip each tape tail to a pad, press reset and test","Record voices or sound effects onto those pads and present"],
+ tp:["Copper tape gives instant results with no drying time and can be peeled and moved","Hide routes on the back of the card or make them part of the artwork, like rivers or roads"],
+ x:["Layer pop-up elements","Use pencil shading as touch areas instead of tape"]},
+{id:"pencil",f:"one",t:"Pencil drawing synth",st:["KS2","KS3","KS4"],su:["Art & Design","Music","Science"],time:"50 min",b:"SPOKE",
+ s:"Draw a playable instrument in soft pencil. Graphite conducts, so the drawing becomes the keyboard.",
+ o:["Know that graphite is a conductor","Design a layout for playing music","Experiment with sound and pitch"],
+ m:["SPOKE and laptop with a web synth","6B or softer pencils, thick paper","Crocodile clips or copper tape tabs"],
+ st2:["Show a heavily shaded pencil square triggering a note","Pupils design a keyboard, drum pad or abstract instrument","Shade each touch area thickly with a solid track to the paper edge","Connect each track to a pad and press reset","Play, then refine: which shapes are easiest to play?"],
+ tp:["Shading lightly won't work; pupils need a solid, shiny layer","Fold a copper tape tab over the paper edge for a stronger clip contact"],
+ x:["Compare pencil grades from 2H to 9B as a mini investigation"]},
+{id:"access1",f:"one",t:"What is accessible tech?",st:["KS3"],su:["PSHE","D&T","Computing"],time:"60 min",b:"SPOKE",
+ s:"Pupils build one large touch switch and try to complete a task using only that input.",
+ o:["Understand what adaptive and accessible technology is","Experience how one switch can replace a standard control","Begin thinking about inclusive design"],
+ m:["SPOKE and laptop","The Board Configurator (Chrome, Edge or Opera)","Foil-covered card plates, crocodile clips","A one-button browser game or activity"],
+ st2:["Discuss what accessible technology means and look at real examples","Build a large foil switch and clip it to a pad","In the Board Configurator, set that pad to keyboard mode and assign Space or a mouse click","Save the configuration to the board","Pupils try the task using only the switch","Discuss what was easy or hard, then sketch an accessible device for a real need"],
+ tp:["Approach the discussion with care; don't assume nobody in the room is affected","A guest speaker with lived experience adds a lot"],
+ x:["Lead into the Assistive device project","Try a keyboard shortcut such as copy and paste on a pad"]},
+{id:"story",f:"one",t:"Story soundscape",st:["EYFS & KS1","KS2"],su:["English","Music"],time:"45 min",b:"SPOKE",
+ s:"Children retell a story by touching objects that play the sounds and voices they recorded.",
+ o:["Sequence the events of a story","Use sound to create mood","Speak clearly when recording"],
+ m:["SPOKE and laptop with the audio playground","Story objects that conduct: spoons, foil shapes, fruit, playdough characters","Crocodile clips"],
+ st2:["Read a familiar story together","Choose 5–6 key moments and an object for each","Record a sound effect or line of dialogue for each moment","Load each recording onto a pad and clip on the matching object","Press reset, then retell the story by touching objects in order"],
+ tp:["Playdough characters work well and children love making them","Label each object's pad with a sticky note"],
+ x:["Make an 'under the sea' or 'space' soundscape with found sounds"]},
+{id:"sensory",f:"one",t:"Sensory touch-and-light exploration",st:["EYFS & KS1"],su:["Music","Science"],time:"20–30 min",b:"SPOKE",
+ s:"Free exploration for early years: soft and natural materials that respond with sound and light.",
+ o:["Explore cause and effect","Describe what they notice","Take turns and share"],
+ m:["SPOKE and laptop","Foil-backed fabric squares, leaves, fruit, water tray","Crocodile clips"],
+ st2:["Set up a low table with objects already clipped and reset","Let children explore freely","Model language: 'when I touch the leaf it sings'","Ask children to find the 'quiet' objects that don't make sounds","Swap one object and see what changes"],
+ tp:["Inspired by SPOKE's use in early-years research with 2–4 year olds","Tape the board down so little hands can't pull cables"],
+ x:["Children choose their own objects from around the room to test"]},
+{id:"code1",f:"one",t:"Intro to CircuitPython: change the notes and colours",st:["KS3","KS4"],su:["Computing","Music"],time:"60 min",b:"Either",
+ s:"Pupils open the board's real code in a text editor and make their first changes to how it sounds and looks.",
+ o:["Read and edit a real program","Understand lists and variables","Test, debug and save safely"],
+ m:["SPOKE and laptop","Notepad, TextEdit or Thonny","A backup of the default code.py"],
+ st2:["Plug in and find the CIRCUITPY drive","Copy code.py to the desktop as a backup","Open code.py and find the list of MIDI notes","Change some numbers to make a scale, save and test","Find the LED colour settings and change them","Fix any mistakes using the error messages in Thonny's serial console"],
+ tp:["Saving makes the board restart automatically with the new code","If it all goes wrong, copy the backup back on"],
+ x:["Make a pentatonic or blues scale","Make the LEDs change colour on touch"]},
+{id:"ai",f:"one",t:"Prompt to page: AI-built reactive webpage",st:["KS4","KS5 & FE"],su:["Computing","D&T"],time:"2 × 60 min",b:"Either",
+ s:"Pupils write a spec, prompt an AI to build a webpage that reacts to keys, and connect it to SPOKE as a controller.",
+ o:["Write a clear design specification","Treat prompting as an iterative design skill","Evaluate a product for accessibility"],
+ m:["SPOKE set to keyboard mode","Laptop with an AI assistant and browser","Spec template"],
+ st2:["Pupils write a short spec: a reaction game, musical page or accessible navigator","Prompt an AI to build it as one HTML page using specific keys","Map those keys to SPOKE pads in the Board Configurator","Test with the board and note problems","Improve the prompt, not the code, and rebuild","Check accessibility, then demo and compare first and final prompts"],
+ tp:["Works well after the CircuitPython lesson","Assess the prompt journey, not just the final page"],
+ x:["Use MIDI instead of keys with the Web MIDI API"]},
+{id:"map",f:"one",t:"Sound map of our place",st:["KS2","KS3"],su:["Geography","Music"],time:"60 min",b:"SPOKE",
+ s:"A printed map becomes interactive: touching landmarks plays sounds and facts recorded by pupils.",
+ o:["Read and annotate a map","Research and summarise a place","Present information through sound"],
+ m:["SPOKE and laptop with the audio playground","A large printed map","Copper tape, clips"],
+ st2:["Choose 6–10 landmarks on a local or world map","Groups research one landmark and record a 15-second fact or soundscape","Lay copper tape from each landmark to the map edge","Clip to pads, load recordings, press reset","Visitors explore the map by touch"],
+ tp:["Field recordings from a school trip make this special"],
+ x:["Turn it into a longer Interactive exhibition project"]},
+{id:"mini",f:"proj",t:"Build your own SPOKE-mini",st:["KS4","KS5 & FE"],su:["D&T","Computing","Engineering"],time:"2–3 sessions",b:"SPOKE-mini",
+ s:"Pupils solder their own SPOKE-mini, install CircuitPython and code, and leave with a working controller.",
+ o:["Solder safely and accurately","Identify components from PCB markings","Install firmware and code onto a microcontroller"],
+ m:["SPOKE-mini kits: PCB, Raspberry Pi Pico, 26 × 1 MΩ resistors","Soldering irons, solder, safety glasses, fume extraction","Micro-USB cables and laptops"],
+ st2:["Soldering safety briefing and demonstration","Place the 26 resistors (13 each side) in their labelled positions","Teacher-guided soldering of resistors and the Pico","Plug in: a new Pico appears as a drive; copy CircuitPython onto it","Download the SPOKE-mini code, unzip it and copy code.py and the library files to CIRCUITPY","Test every pad and fix any dry joints"],
+ tp:["You only need the BOOTSEL button if the Pico has been flashed before","Many pupils have never unzipped a folder, so walk through it"],
+ x:["Go straight into the Games controller or Bespoke MIDI instrument project"]},
+{id:"game",f:"proj",t:"Games controller design",st:["KS3","KS4"],su:["D&T","Computing"],time:"4–6 hours",b:"Either",
+ s:"Design, map and build a custom controller for a simple game, then playtest and improve it.",
+ o:["Analyse a user's needs from how a game is played","Map inputs without writing code","Iterate through playtesting"],
+ m:["SPOKE or a soldered SPOKE-mini","Board Configurator","A simple browser or Scratch game","Card, foam board or 3D printing; copper tape and foil"],
+ st2:["Choose a game with a few clear controls","List every key or mouse action it needs","Map each control to a pad in keyboard mode and save to the board","Sketch an enclosure layout that suits the game","Build it, extending touch points with tape or wire","Playtest with a partner who didn't build it","Refine the mapping and layout, then present"],
+ tp:["Fewer controls make a better first controller","Physical layout matters as much as the mapping"],
+ x:["Add mouse movement for aiming","Write custom logic in code.py"]},
+{id:"instr",f:"proj",t:"Bespoke MIDI instrument",st:["KS4","KS5 & FE"],su:["Music","D&T"],time:"6–8 weeks",b:"SPOKE-mini",
+ s:"Pupils design and build a new musical instrument from research to performance.",
+ o:["Research how instruments are designed and played","Design an interface for a specific musician","Build, test and perform"],
+ m:["SPOKE-mini kit or SPOKE","Enclosure materials: wood, acrylic, 3D prints, textiles","Web synth or audio playground, or a DAW if you have one"],
+ st2:["Research unusual and traditional instruments","Write a brief for who will play it and how","Prototype quickly with SPOKE and clips","Decide on notes and scales and edit them in code.py","Design and make the enclosure with hidden wiring","Test with users and refine","Perform or record a piece and evaluate"],
+ tp:["Prototyping on the round SPOKE before committing to a mini build saves a lot of rework"],
+ x:["Add velocity or sustain behaviour in code","Write a piece for a class ensemble of instruments"]},
+{id:"assist",f:"proj",t:"Assistive device project",st:["KS4","KS5 & FE","University"],su:["D&T","PSHE","Computing"],time:"6–10 weeks",b:"SPOKE-mini",
+ s:"Pupils find a real accessibility need, design a bespoke touch interface for it and evaluate it with the user.",
+ o:["Carry out user research respectfully","Design for a specific person's needs","Evaluate against measurable criteria"],
+ m:["SPOKE-mini kit","Board Configurator and code editor","Enclosure materials","Access to a client or user group"],
+ st2:["Identify a need with a real user, with consent and care","Write a specification with the user","Prototype switch types: size, pressure-free touch, placement","Choose keyboard, mouse or MIDI output for the task","Build a robust, safe enclosure","Test with the user and iterate","Present the final device and evaluation"],
+ tp:["Capacitive touch needs no force, which suits users with limited strength"],
+ x:["Enter it into a design competition","Write a user guide for the device"]},
+{id:"exhibit",f:"proj",t:"Interactive museum exhibit",st:["KS3","KS4","KS5 & FE"],su:["History","Art & Design","Science"],time:"4–6 weeks",b:"Either",
+ s:"Pupils research a topic and build a touch-to-learn exhibit for an open evening or school museum.",
+ o:["Research and summarise a topic for an audience","Design an exhibit visitors understand without help","Combine audio, video and physical design"],
+ m:["SPOKE board","Video player or audio playground web tools","Display board, objects, copper tape, foil behind card or acrylic"],
+ st2:["Choose a theme and a target audience","Research and script short audio or video clips","Plan the exhibit layout and which objects visitors touch","Build the display with hidden wiring","Load clips onto pads and test with visitors","Run it at an open evening and gather feedback"],
+ tp:["The video player plays local files; nothing is uploaded to the internet","Foil behind acrylic makes a wipe-clean touch panel"],
+ x:["Create multilingual versions","Add LEDs to show visitors where to touch"]},
+{id:"revise",f:"proj",t:"Revision display board",st:["KS4"],su:["All subjects","Computing"],time:"3–4 sessions",b:"SPOKE",
+ s:"Pupils research revision content and build a touch board that plays their own explainer videos.",
+ o:["Summarise exam content clearly","Plan and record short videos","Build an interactive learning resource"],
+ m:["SPOKE","Video player web tool","Card, copper tape, phones or tablets for filming"],
+ st2:["Split a topic into 8–12 key ideas","Each pupil scripts and films a short explainer","Design the board layout around the topic","Wire touch points with copper tape","Open the video folder in the player and map videos to pads","Swap boards and revise from each other's work"],
+ tp:["Keep videos under a minute"],
+ x:["Add quiz pads that play the answer"]},
+{id:"capstone",f:"proj",t:"Bespoke interface design",st:["KS4"],su:["D&T","Computing","Art & Design"],time:"4–6 hours",b:"SPOKE-mini",
+ s:"A capstone where pupils choose instrument, accessibility device or controller and take it from concept to tested product.",
+ o:["Apply soldering, coding and mapping skills independently","Identify a genuine use case","Justify design decisions to an audience"],
+ m:["SPOKE-mini kit and soldering kit","Board Configurator and/or code editor","Enclosure materials, design journal"],
+ st2:["Choose a direction and write a brief","Research existing products","Sketch and prototype layouts","Solder the SPOKE-mini","Map or code the behaviour","Build and test the enclosure","Present and evaluate"],
+ tp:["A portfolio template keeps evidence organised for assessment"],
+ x:["Exhibit finished products to younger year groups"]},
+{id:"science",f:"proj",t:"Interactive science model",st:["KS3","KS4"],su:["Science","D&T"],time:"3–4 weeks",b:"SPOKE",
+ s:"Build a model of the solar system, the heart or a cell where touching each part explains it.",
+ o:["Explain a scientific system accurately","Present information for a younger audience","Make a robust physical model"],
+ m:["SPOKE","Model-making materials, foil and copper tape","Audio playground for recorded explanations"],
+ st2:["Choose a system and list its parts","Research and script a short explanation for each","Build the model with a touch point on each part","Record explanations and load them onto pads","Test with a younger class and improve"],
+ tp:["Use a different LED colour for each part so visitors can see what's mapped"],
+ x:["Add a quiz mode in code.py"]},
+{id:"data",f:"proj",t:"Calibrate and visualise: a sensing investigation",st:["KS5 & FE","University"],su:["Computing","Science","Engineering"],time:"3–4 sessions",b:"Either",
+ s:"Students read raw sensor values over serial, graph them and investigate what affects sensitivity.",
+ o:["Read serial data from a microcontroller","Analyse noise, baselines and thresholds","Improve reliability with code"],
+ m:["SPOKE","Thonny or a serial plotter","Materials of different sizes, cable lengths"],
+ st2:["Run code that prints raw sensor values","Record baselines with nothing touching","Measure how material size, cable length and distance change values","Plot results and identify noise","Set thresholds in code and test reliability","Write up findings as an engineering report"],
+ tp:["SPOKE's threshold tool makes this visual for younger groups"],
+ x:["Add debouncing or smoothing in code","Try proximity sensing without touch"]},
+{id:"brief",f:"proj",t:"Industry client brief",st:["University"],su:["Music","D&T","Engineering"],time:"Term-long module",b:"Either",
+ s:"Students respond to a real brief from a gallery, venue or company and deliver a public-facing interactive piece.",
+ o:["Work with a client to agreed requirements","Manage a project to a deadline","Produce a professional portfolio piece"],
+ m:["SPOKE and SPOKE-mini","Project management tools","Venue or client access"],
+ st2:["Receive the brief and meet the client","Research and propose concepts","Prototype with SPOKE and present to the client","Build and test the final piece","Install and evaluate in public","Reflect on professional practice"],
+ tp:["Modelled on SPOKE's use in a final-year music technology professional practice module"],
+ x:["Publish documentation as an open-source project"]}];
+L.splice(11,0,
+{id:"rocket",f:"one",t:"Fly to the Moon: build a controller",st:["KS2","KS3"],su:["Computing","D&T","Music"],time:"60 min",b:"SPOKE",
+ s:"Pupils record their own sound effects, build a touch controller from everyday objects and steer a rocket to the Moon.",
+ o:["Understand inputs and outputs in a game","Design a controller for comfort and speed","Use sound to give feedback"],
+ m:["SPOKE and laptop","Fly to the Moon game page","Foil, copper tape, card, crocodile clips"],
+ st2:["Play the game with the board's own pads to learn the controls","Groups record sound effects for thrust, fuel and crashes","Plan which object or shape will be each control","Build the controller and clip each part to the right pad","Press reset, test and adjust","Hold a class tournament and discuss which designs played best and why"],
+ tp:["Keep the controls few and far apart so pupils don't trigger two at once"],
+ x:["Lead into the Games controller design project"]},
+{id:"amen",f:"one",t:"Amen break: sampling and remix",st:["KS3","KS4"],su:["Music","Computing"],time:"60 min",b:"SPOKE",
+ s:"Pupils learn how one short drum break shaped decades of music, then splice and play it live from SPOKE.",
+ o:["Understand what a sample is and how sampling is used","Recognise the Amen break in different genres","Build and perform a rhythm pattern"],
+ m:["SPOKE and laptop with speakers","Amen Break Splicer page","Objects or drawn pads for drum hits"],
+ st2:["Listen to the original break and a few tracks that sample it","Discuss sampling, credit and copyright","Open the Amen Break Splicer and play the slices from the board","Build a beat pattern in the Try it grid and play it on SPOKE","Record their own sounds and splice those instead","Perform patterns to the class"],
+ tp:["A good lead-in to a wider conversation about credit and fair pay for musicians"],
+ x:["Use the One-Shot Drum Kit with colour-matched pads","Compose a short track around a recorded break"]});
+const TOOLS=[
+ ["audio","SPOKE Audio Playground","https://tom-vulpes.github.io/SpokeWebMidi/AudioPlayground.html","Search for, record or upload sounds and play them from the pads.","Sound and music"],
+ ["piano","Piano Synth","https://tom-vulpes.github.io/SpokeWebMidi/piano.html","A piano and synth in one; the quickest way to hear SPOKE.","Sound and music"],
+ ["hex","The Harmonic Table","https://tom-vulpes.github.io/SpokeWebMidi/polygons.html","A hexagon grid laid out so neighbouring notes sound good together.","Sound and music"],
+ ["synth","Synth Lab","https://tom-vulpes.github.io/SpokeWebMidi/Synth.html","Explore different kinds of synthesis and shape your own sounds.","Sound and music"],
+ ["sampler","Audio Sampler","https://tom-vulpes.github.io/SpokeWebMidi/sampler.html","Record from the microphone, edit and add effects, then trigger from the board.","Sound and music"],
+ ["drums","One-Shot Drum Kit","https://tom-vulpes.github.io/SpokeWebMidi/drums.html","A drum kit whose colours match the board's lights.","Sound and music"],
+ ["amen","Amen Break Splicer","https://tom-vulpes.github.io/SpokeWebMidi/amen.html","Explore the famous break, or splice and play your own samples.","Sound and music"],
+ ["code","SPOKE Code Playground","https://tom-vulpes.github.io/SpokeWebMidi/SpokeCodingPlayground.html","Write SPOKE code in the browser with templates, examples and custom scales.","Code and setup"],
+ ["config","Board Configurator","https://tom-vulpes.github.io/SpokeWebMidi/mapping.html","Choose what each pad does: MIDI, CC, keys, shortcuts or mouse moves.","Code and setup"],
+ ["debug","Debugging and Threshold Calibration","https://tom-vulpes.github.io/SpokeWebMidi/debugging.html","See live sensor values and set touch thresholds by hand.","Code and setup"],
+ ["story","Storytime","https://tom-vulpes.github.io/SpokeWebMidi/Storytime.html","A simpler audio playground for telling stories with found and recorded sounds.","Stories, worlds and visuals"],
+ ["tbb","The Beating Birch Cartography","https://tom-vulpes.github.io/SpokeWebMidi/TBB.html","Explore a fictional world through sound and maps.","Stories, worlds and visuals"],
+ ["folk","UK Folklore","https://tom-vulpes.github.io/SpokeWebMidi/Grove_%20folklore.html","A folklore-themed interactive page.","Stories, worlds and visuals"],
+ ["vis","Visualisers","https://tom-vulpes.github.io/SpokeWebMidi/visualiser.html","Visuals that respond to each touch.","Stories, worlds and visuals"],
+ ["video","Video Playback","https://tom-vulpes.github.io/SpokeWebMidi/video.html","Play your own videos from the pads. Files stay on your computer.","Stories, worlds and visuals"],
+ ["art","Play the SPOKE Artwork","https://tom-vulpes.github.io/SpokeWebMidi/SpokeArtwork.html","Play the SPOKE artwork by Jake Blanchard.","Stories, worlds and visuals"],
+ ["proc","Processing visual coding example","https://openprocessing.org/@SPOKE/3043383","Code interactive visual art that responds to the board.","Stories, worlds and visuals"],
+ ["rocket","Fly to the Moon","https://tom-vulpes.github.io/SpokeWebMidi/RocketGame.html","Record sound effects, build a controller and steer to the Moon.","Games"],
+ ["ast","Asteroids","https://tom-vulpes.github.io/SpokeWebMidi/asteroids.html","The classic arcade game, played with SPOKE.","Games"],
+ ["snake","Snake","https://tom-vulpes.github.io/SpokeWebMidi/snake.html","The classic Snake game, played with SPOKE.","Games"]];
+const TT=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
+const LT={fruit:["piano","audio","drums","vis"],cond:["piano","vis","debug"],chain:["piano","vis"],poster:["audio","sampler","story"],pencil:["synth","piano","hex"],access1:["config","snake"],story:["story","audio"],sensory:["vis","art","drums"],code1:["code","drums"],ai:["config","proc"],map:["audio","tbb","folk"],rocket:["rocket","sampler"],amen:["amen","drums","sampler"],
+ mini:["code","debug","piano"],game:["config","rocket","snake","ast"],instr:["synth","hex","piano","code","sampler"],assist:["config","debug"],exhibit:["video","audio","art"],revise:["video"],capstone:["config","code","synth"],science:["audio","story","video"],data:["debug","code","proc"],brief:["vis","proc","sampler","synth","video"]};
+const LW={fruit:"predict",cond:"predict",chain:"chain",poster:"planner",pencil:"pencil",access1:"switch",story:"planner",sensory:"planner",code1:"scale",ai:"prompt",map:"planner",rocket:"planner",amen:"beats",
+ mini:"solder",game:"planner",instr:"scale",assist:"brief",exhibit:"planner",revise:"planner",capstone:"brief",science:"planner",data:"noise",brief:"brief"};
+L.forEach(l=>{l.tools=LT[l.id]||[];l.w=LW[l.id]});
+const SUBJ=[...new Set(L.flatMap(l=>l.su))].sort();
+$("#fStage").innerHTML+=STAGES.map(s=>`<option>${s}</option>`).join("");
+$("#fSubj").innerHTML+=SUBJ.map(s=>`<option>${esc(s)}</option>`).join("");
+let fmt="all";
+const col=l=>l.f==="one"?"var(--charge)":"var(--drain)";
+let plan=store.get("plan",[]);
+function renderLib(){
+ const st=$("#fStage").value,su=$("#fSubj").value,q=$("#fq").value.trim().toLowerCase();
+ const r=L.filter(l=>(fmt==="all"||l.f===fmt)&&(!st||l.st.includes(st))&&(!su||l.su.includes(su))&&(!q||(l.t+" "+l.s+" "+l.su.join(" ")+" "+l.m.join(" ")).toLowerCase().includes(q)));
+ $("#rn").textContent=`${r.length} of ${L.length} shown`;
+ $("#grid").innerHTML=r.length?r.map(l=>`<article class="lcard"><div class="top" style="background:${col(l)}"></div><div class="body">
+  <div class="meta"><span class="tag">${l.f==="one"?"One-off lesson":"Longer project"}</span><span class="tag">${esc(l.time)}</span><span class="tag">${esc(l.st[0])}${l.st.length>1?" – "+esc(l.st[l.st.length-1]):""}</span>${l.w?'<span class="tag try">Interactive</span>':""}</div>
+  <h3>${esc(l.t)}</h3><p>${esc(l.s)}</p>
+  <div class="acts"><button class="btn pri" data-open="${l.id}">Open lesson</button><button class="btn" data-add="${l.id}">${plan.includes(l.id)?"In plan ✓":"Add to plan"}</button></div></div></article>`).join(""):`<div class="empty"><img src="img/clip.webp" alt="" width="220" style="opacity:.9;display:block;margin:0 auto 10px">Nothing matches those filters. Try a different age or subject.</div>`;
+}
+$$(".seg button").forEach(b=>b.addEventListener("click",()=>{fmt=b.dataset.f;$$(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderLib()}));
+["#fStage","#fSubj"].forEach(s=>$(s).addEventListener("change",renderLib));$("#fq").addEventListener("input",renderLib);
+$$("nav a[data-fmt]").forEach(a=>a.addEventListener("click",()=>{$(`.seg button[data-f=${a.dataset.fmt}]`).click()}));
+const dlg=$("#dlg");
+function openL(id){const l=L.find(x=>x.id===id);if(!l)return;
+ $("#dmeta").innerHTML=[l.f==="one"?"One-off lesson":"Longer project",l.time,"Board: "+l.b,...l.st,...l.su].map(t=>`<span class="tag">${esc(t)}</span>`).join("");
+ $("#dtitle").textContent=l.t;$("#dsum").textContent=l.s;
+ const ul=a=>"<ul>"+a.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>";
+ const tabs=[["plan","Lesson plan"],l.w?["try","Try it in class"]:null,l.tools.length?["tools",`SPOKE pages (${l.tools.length})`]:null].filter(Boolean);
+ $("#dtabs").innerHTML=tabs.map((t,i)=>`<button role="tab" data-dt="${t[0]}" aria-selected="${i===0}">${t[1]}</button>`).join("");
+ cleanup();curL=l;
+ $("#dbody").innerHTML=`<div data-p="plan"><h4>Learning objectives</h4>${ul(l.o)}<h4>You'll need</h4>${ul(l.m)}<h4>Steps</h4><ol>${l.st2.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><h4>Teacher tips</h4>${ul(l.tp)}<h4>Extension ideas</h4>${ul(l.x)}
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px"><button class="btn pri" data-add="${l.id}">${plan.includes(l.id)?"In plan ✓":"Add to plan"}</button><button class="btn" data-copyl="${l.id}">Copy lesson as text</button></div></div>
+ <div data-p="try" hidden></div>
+ <div data-p="tools" hidden><p>Open these in Chrome or Edge with SPOKE plugged in. They work with the board's default code unless noted in the lesson.</p><div class="tl">${l.tools.map(id=>{const t=TT[id];return `<a href="${t[2]}" target="_blank" rel="noopener"><b>${esc(t[1])} ↗</b><span>${esc(t[3])}</span></a>`}).join("")}</div></div>`;
+ if(dlg.showModal)dlg.showModal();else dlg.setAttribute("open","");dlg.scrollTop=0}
+const lessonText=l=>`${l.t}\n${l.f==="one"?"One-off lesson":"Longer project"} · ${l.time} · ${l.st.join(", ")} · ${l.su.join(", ")} · Board: ${l.b}\n${l.s}\n\nObjectives:\n${l.o.map(x=>"- "+x).join("\n")}\n\nYou'll need:\n${l.m.map(x=>"- "+x).join("\n")}\n\nSteps:\n${l.st2.map((x,i)=>(i+1)+". "+x).join("\n")}\n\nTeacher tips:\n${l.tp.map(x=>"- "+x).join("\n")}\n\nExtensions:\n${l.x.map(x=>"- "+x).join("\n")}`;
+async function copy(t){try{await navigator.clipboard.writeText(t);toast("Copied")}catch(e){toast("Copy was blocked: select and copy instead")}}
+document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o)openL(o.dataset.open);
+ const a=e.target.closest("[data-add]");if(a){const id=a.dataset.add;if(!plan.includes(id)){plan.push(id);toast("Added to your plan")}else{plan=plan.filter(x=>x!==id);toast("Removed from your plan")}savePlan();$$(`[data-add="${id}"]`).forEach(b=>b.textContent=plan.includes(id)?"In plan ✓":"Add to plan")}
+ const c=e.target.closest("[data-copyl]");if(c)copy(lessonText(L.find(x=>x.id===c.dataset.copyl)))});
+$("#dtabs").addEventListener("click",e=>{const b=e.target.closest("[data-dt]");if(b)showTab(b.dataset.dt)});
+function showTab(k){$$("#dtabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.dt===k));$$("#dbody [data-p]").forEach(p=>p.hidden=p.dataset.p!==k);
+ if(k==="try"){const o=$('#dbody [data-p="try"]'),p=o.cloneNode(false);o.replaceWith(p);p.hidden=false;cleanup();WG[curL.w](p,curL)}else cleanup();dlg.scrollTop=0}
+dlg.addEventListener("close",cleanup);
+$("#dx").addEventListener("click",()=>dlg.close());dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+
+/* ---------- plan ---------- */
+const planEl=$("#plan");
+function savePlan(){store.set("plan",plan);renderPlan()}
+function renderPlan(){$("#planCount").textContent=plan.length;
+ $("#planList").innerHTML=plan.length?plan.map((id,i)=>{const l=L.find(x=>x.id===id);return l?`<li><div><b>${esc(l.t)}</b><small>${l.f==="one"?"Lesson":"Project"} · ${esc(l.time)} · ${esc(l.st.join(", "))}</small></div><div style="display:flex;gap:4px"><button class="mini" data-mv="${i}" data-d="-1" aria-label="Move up">↑</button><button class="mini" data-mv="${i}" data-d="1" aria-label="Move down">↓</button><button class="mini" data-add="${id}" aria-label="Remove">×</button></div></li>`:""}).join(""):`<li style="display:block;color:var(--mute)">Your plan is empty. Use <b>Add to plan</b> on any lesson or project to build a sequence for your class or department.</li>`}
+$("#planList").addEventListener("click",e=>{const b=e.target.closest("[data-mv]");if(!b)return;const i=+b.dataset.mv,j=i+ +b.dataset.d;if(j<0||j>=plan.length)return;[plan[i],plan[j]]=[plan[j],plan[i]];savePlan()});
+const setPlan=o=>{planEl.classList.toggle("open",o);planEl.setAttribute("aria-hidden",!o);if(o)$("#planX").focus()};
+$("#planBtn").addEventListener("click",()=>setPlan(!planEl.classList.contains("open")));$("#planX").addEventListener("click",()=>setPlan(false));
+$("#planNotes").value=store.get("notes","");$("#planNotes").addEventListener("input",e=>store.set("notes",e.target.value));
+$("#planClear").addEventListener("click",()=>{plan=[];savePlan();renderLib()});
+$("#planCopy").addEventListener("click",()=>{if(!plan.length){toast("Add something first");return}
+ const t="SPOKE teaching plan\n\n"+plan.map((id,i)=>{const l=L.find(x=>x.id===id);return `${i+1}. ${l.t} (${l.f==="one"?"lesson":"project"}, ${l.time}; ${l.st.join(", ")})\n   ${l.s}`}).join("\n\n")+($("#planNotes").value.trim()?"\n\nNotes:\n"+$("#planNotes").value.trim():"");copy(t)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&planEl.classList.contains("open"))setPlan(false)});
+
+/* ---------- tutorials ---------- */
+const T=[
+{id:"first",t:"First plug-in: five minutes to sound",d:"5 min",steps:[
+ ["Plug in","Connect SPOKE to a laptop with a USB-C data cable. The lights play a rainbow as it starts up.","Some cheap cables only charge. If nothing lights, try another cable.","","img/board.webp"],
+ ["Open a SPOKE page","In Chrome or Edge, open the Piano Synth from the Play page. It works with the board straight away.","","piano"],
+ ["Allow MIDI","When the browser asks to use MIDI devices, click Allow.","Firefox doesn't currently support Web MIDI, so use Chrome or Edge."],
+ ["Touch a pad","Touch the copper pads round the edge. Each one plays a note and lights up.",""],
+ ["Explore","Try the Visualisers or One-Shot Drum Kit next, or connect your board to this page with Connect a real SPOKE at the top.","","vis"]]},
+{id:"clip",t:"Make anything a button",d:"10 min",steps:[
+ ["Pick your objects","Choose things that conduct: fruit, foil, spoons, pencil drawings. Use the material checker above if unsure.","","","img/clip.webp"],
+ ["Clip on","Clip one end of a crocodile clip to a pad and the other end to your object.","Keep clips and objects apart so they don't touch each other."],
+ ["Press reset","With nobody touching anything, press the reset button in the middle of the board.","SPOKE learns what 'not touched' looks like when it starts up. This is the step everyone forgets!"],
+ ["Test each object","Touch each object and check the matching pad lights and plays.",""],
+ ["Go bigger","For big touch areas, use foil or copper tape, or hide foil behind card, wood or plastic.",""]]},
+{id:"keys",t:"Turn SPOKE into a keyboard or game controller",d:"15 min",steps:[
+ ["Open the Board Configurator","In Chrome, Edge or Opera, open the Board Configurator from the Play page.","","config"],
+ ["Connect the board","Follow the on-screen connect step and allow access when the browser asks.","If the board has been set up by someone else, reset it to the default mapping first."],
+ ["Choose keyboard or mouse","Touch a pad to select it, then pick keyboard (HID) mode and the key, shortcut or mouse action you want.",""],
+ ["Map the rest","Repeat for each pad you need. Games usually need four direction keys and one or two action keys.",""],
+ ["Save to the board","Save the configuration. The board restarts as a keyboard or mouse.","No code is written by hand; the tool writes it for you."],
+ ["Test it","Open a game, Scratch project or slideshow and play using the pads.",""]]},
+{id:"code",t:"Edit the code, no IDE needed",d:"15 min",steps:[
+ ["Find the drive","With SPOKE plugged in, open your file explorer. You'll see a USB drive called CIRCUITPY.",""],
+ ["Make a backup","Copy code.py onto the desktop before changing anything.","If anything goes wrong, copy it back and everything returns to normal."],
+ ["Open code.py","Open it in Notepad, TextEdit or Thonny. Thonny is recommended because it shows error messages. You can also write code in the browser with the SPOKE Code Playground.","","code"],
+ ["Change a note","Find the list of numbers starting 98, 96, 93… These are MIDI notes, where 60 is middle C. Change one.",""],
+ ["Save","Save the file. The board restarts on its own with your new code.",""],
+ ["Test and tweak","Touch the pad you changed. Then try changing LED colours or brightness in the same file.","If the lights stop, there's a typo. Thonny's console will point to the line.","drums"]]},
+{id:"tape",t:"Build a copper-tape circuit",d:"30 min",steps:[
+ ["Plan the routes","Sketch your design and draw routes from each touch spot to the edge of the card. Routes must never cross.",""],
+ ["Lay the tape","Peel and stick copper tape along each route, pressing down firmly.",""],
+ ["Corners","At corners, fold the tape or overlap pieces with plenty of contact. Don't just butt ends together.","The adhesive on some tape doesn't conduct well, so overlaps should be generous."],
+ ["Make touch areas","Make the touch spots larger: a square of tape, foil or heavy pencil shading.",""],
+ ["Connect and reset","Clip each tape tail to a pad, then press reset with nothing touching.",""],
+ ["Test everything","Touch each spot and fix any that don't trigger by pressing tape down or adding an overlap.",""]]},
+{id:"mini",t:"Build a SPOKE-mini",d:"1–2 hours",steps:[
+ ["Check the kit","SPOKE-mini PCB, Raspberry Pi Pico and 26 × 1 MΩ resistors.","Also need: soldering irons, solder, safety glasses, fume extraction, micro-USB cable.","","img/kit.webp"],
+ ["Solder (teacher-guided)","Place the 26 resistors in their labelled positions, 13 down each side, then solder them and the Pico in place using safe soldering technique.","There are no capacitors; only resistors and the Pico."],
+ ["Plug in the Pico","Connect with a micro-USB data cable. A brand-new Pico appears as a drive called RPI-RP2.","Only hold BOOTSEL while plugging in if the Pico has been used before."],
+ ["Install CircuitPython","Download the CircuitPython .uf2 file for the Raspberry Pi Pico from circuitpython.org and drag it onto RPI-RP2. It restarts as CIRCUITPY.",""],
+ ["Get the SPOKE-mini code","Download the code from the SPOKE GitHub. It arrives as a .zip file.",""],
+ ["Unzip it","Windows: right-click the .zip, choose Extract All, then Extract. Mac: double-click the .zip. A normal folder appears next to it.","Files inside a .zip can't be copied properly until they're extracted."],
+ ["Copy the files","Copy code.py onto CIRCUITPY, replacing the old one. Copy the library files into the lib folder that's already on CIRCUITPY.",""],
+ ["Test every pad","Touch each pad on the PCB. The Debugging and Threshold Calibration page shows every sensor live. If one doesn't respond, reheat that resistor's joints.","","debug"]]}];
+let tprog=store.get("tut",{}),tcur=T[0].id;
+const ring=p=>`<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--good)" stroke-width="4" stroke-dasharray="${(p*94.2).toFixed(1)} 94.2" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg>`;
+const done=t=>(tprog[t.id]||[]).filter(Boolean).length;
+function renderT(){
+ $("#tlist").innerHTML=T.map(t=>`<button role="tab" data-t="${t.id}" aria-current="${t.id===tcur}" aria-selected="${t.id===tcur}"><span><b>${esc(t.t)}</b><small>${esc(t.d)} · ${t.steps.length} steps</small></span>${ring(done(t)/t.steps.length)}</button>`).join("");
+ const t=T.find(x=>x.id===tcur),p=tprog[t.id]||[];
+ $("#tpane").innerHTML=`<h3 style="font-size:24px">${esc(t.t)}</h3><div style="color:var(--mute);font-size:15px">${done(t)} of ${t.steps.length} done · about ${esc(t.d)}</div><div class="prog"><i style="width:${done(t)/t.steps.length*100}%"></i></div>
+ <ol class="tsteps">${t.steps.map((s,i)=>`<li class="${p[i]?"done":""}"><input type="checkbox" data-s="${i}" ${p[i]?"checked":""} aria-label="Step ${i+1}: ${esc(s[0])}"><div class="st"><b>${esc(s[0])}</b>${esc(s[1])}${s[2]?`<div class="tip">${esc(s[2])}</div>`:""}${s[3]?`<div style="margin-top:6px"><a class="go" href="${TT[s[3]][2]}" target="_blank" rel="noopener">Open ${esc(TT[s[3]][1])} ↗</a></div>`:""}${s[4]?`<img class="stepimg" src="${s[4]}" alt="" loading="lazy">`:""}</div></li>`).join("")}</ol>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="tReset">Untick all</button>${done(t)===t.steps.length?'<span class="tag" style="background:var(--good);color:#1E1A33">Tutorial complete</span>':""}</div>`;
+}
+$("#tlist").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b){tcur=b.dataset.t;renderT()}});
+$("#tpane").addEventListener("change",e=>{const c=e.target.closest("[data-s]");if(!c)return;const a=tprog[tcur]||[];a[+c.dataset.s]=c.checked;tprog[tcur]=a;store.set("tut",tprog);renderT();const n=$(`#tpane [data-s="${+c.dataset.s+1}"]`);n&&n.focus()});
+$("#tpane").addEventListener("click",e=>{if(e.target.id==="tReset"){tprog[tcur]=[];store.set("tut",tprog);renderT()}});
+
+/* ---------- play pages ---------- */
+const PG=[...new Set(TOOLS.map(t=>t[4]))];
+$("#pgroups").innerHTML=PG.map(g=>`<div class="pgroup"><h3>${g}</h3><div class="pgrid">${TOOLS.filter(t=>t[4]===g).map(t=>{const used=L.filter(l=>l.tools.includes(t[0]));
+ return `<div class="pcard"><b>${esc(t[1])}</b><p>${esc(t[3])}</p>${used.length?`<div class="used">Used in: ${used.map(l=>`<button class="lk" data-open="${l.id}">${esc(l.t)}</button>`).join("")}</div>`:""}<a class="go" href="${t[2]}" target="_blank" rel="noopener">Open page ↗</a></div>`}).join("")}</div></div>`).join("");
+
+/* ---------- curriculum, world, faq ---------- */
+const CUR=[["Science","Conductors and insulators, circuits, static charge and capacitance, fair testing, measuring and graphing data","Conductor or insulator?, Human chain, Calibrate and visualise"],
+ ["D&T","Iterative design, user-centred briefs, soldering, PCBs, enclosures, prototyping, evaluation","Games controller, Build a SPOKE-mini, Assistive device"],
+ ["Computing","Inputs and outputs, Python lists and variables, debugging, HID and MIDI protocols, serial data, web development","Intro to CircuitPython, Prompt to page"],
+ ["Music","Pitch and MIDI note numbers, scales, instrument design, sound design, ensemble performance","Fruit and veg orchestra, Bespoke MIDI instrument"],
+ ["Art & Design","Interactive and installation art, mixed materials, graphite and conductive paint, audience experience","Pencil drawing synth, Talking poster"],
+ ["English & Humanities","Storytelling, research, scripting, presenting to an audience, interactive exhibitions","Story soundscape, Sound map, Museum exhibit"],
+ ["PSHE & Inclusion","Accessible and adaptive technology, empathy, designing with and for real users","What is accessible tech?, Assistive device"]];
+$("#cur").innerHTML=CUR.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+const FAQ=[["Nothing happens when I plug it in","Check the cable carries data (many charging cables don't), try another USB port, and give it a few seconds to start up. You should see the rainbow."],
+ ["The web page can't see my board","Use Chrome or Edge (Firefox doesn't currently support Web MIDI) and click Allow when asked about MIDI devices. Close other tabs or music software that might already be using the board, then refresh."],
+ ["Pads trigger by themselves or don't trigger","Press reset with nobody touching anything and nothing touching. Make sure clips and objects aren't touching each other, and keep long wires apart. The Debugging and Threshold Calibration page on the Play page shows live sensor values so you can set thresholds by hand."],
+ ["I broke the code","Copy your backup code.py back onto CIRCUITPY, or download the default code from the SPOKE GitHub. Thonny's console shows the exact line with the error."],
+ ["Do schools need to install anything?","No. The board needs no drivers, and the web tools run in the browser. Thonny is optional and only needed for coding lessons."],
+ ["How many boards does a class need?","For exploration lessons, one board per group of 3–4 works well. For build projects, one SPOKE-mini kit per pupil or pair."],
+ ["Is it safe for young children?","SPOKE runs from the laptop's USB power at low voltage. Supervise small objects and crocodile clips with young children, and keep water away from laptops."]];
+$("#faq").innerHTML=FAQ.map(f=>`<details><summary>${f[0]}</summary><div><p>${f[1]}</p></div></details>`).join("")+`<p>More fixes are on the <a href="https://www.spokeboard.com/troubleshooting">troubleshooting page</a>, or <a href="https://www.spokeboard.com/workshops-1">book a workshop</a> for your staff.</p>`;
+
+renderLib();renderPlan();renderT();
+}
+</script>
 </body>
 </html>
