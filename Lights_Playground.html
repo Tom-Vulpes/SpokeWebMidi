@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPOKE Light Designer</title>
-<meta name="claude:search" content="An interactive designer for the 27 NeoPixel LEDs on a SPOKE capacitive touch board. Pick a theme or build a playlist of effects such as rainbow, twinkle, stripes, comet and fairy lights, choose colours and speed, and watch a live preview of the round board. Then send the ready-made CircuitPython code.py straight to the board's CIRCUITPY drive. A light show editor and code generator.">
+<meta name="claude:search" content="An interactive designer for the 27 NeoPixel LEDs on a SPOKE capacitive touch board. Pick a theme or build a playlist of effects or pick from 18 holiday and mood themes, with effects such as rainbow, twinkle, fire, scanner, confetti and fairy lights, choose colours and speed, and watch a live preview of the round board. Then send the ready-made CircuitPython code.py straight to the board's CIRCUITPY drive. A light show editor and code generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
 .main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);border-top:1px solid var(--line)}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
 .stage{background:#0e0e10;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px 18px;gap:12px}
-@media(min-width:861px){.stage{position:sticky;top:0;height:100svh;max-height:900px}}
+@media(min-width:861px){.stage{position:sticky;top:0;height:100svh}}
 .boardwrap{width:min(100%,520px);aspect-ratio:1}
 .boardwrap svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}
 .pad{cursor:pointer}
@@ -74,6 +74,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
 .step{position:relative;overflow:hidden}
 .step .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--y)}
 .add{border-style:dashed}
+.tgrp+.tgrp{margin-top:14px}
+.tlab{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.sgrp{display:inline-flex;align-items:stretch}
+.sgrp .chip:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
+.x{border:1px solid var(--line);background:var(--bg);border-radius:0 999px 999px 0;min-width:40px;min-height:44px;font-size:20px;line-height:1;cursor:pointer;color:var(--mute)}
+.x:hover{color:#c4122f;border-color:#c4122f}
+.sgrp.on .x{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sgrp.on .x:hover{color:#ff8a8a}
 .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
 .fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .fx{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;min-height:64px}
@@ -98,13 +106,14 @@ input[type=range]{accent-color:var(--ink);width:100%;height:32px}
   <div class="card">
     <h2><span class="num">1</span>Start from a theme</h2>
     <p class="hint">Pick one to load its effects, then change anything you like.</p>
-    <div class="chips" id="themes"></div>
+    <div id="themes"></div>
   </div>
 
   <div class="card">
     <h2><span class="num">2</span>Your playlist</h2>
-    <p class="hint">The board plays these effects in turn. Click one to edit it.</p>
+    <p class="hint">The board plays these effects in turn. Click one to edit it, × to remove it, or add another.</p>
     <div class="chips" id="steps"></div>
+    <div id="stepmsg" role="status" class="hint" style="margin:8px 0 0;min-height:1.4em"></div>
     <div class="row">
       <label class="sl"><span>Each effect plays for</span><input type="range" id="secs" min="2" max="60" step="1"><span class="val" id="secsv"></span></label>
     </div>
@@ -187,18 +196,49 @@ const FX = {
   stripes: {name:'Stripes', desc:'Candy-cane bands', labels:['Stripe 1','Stripe 2']},
   twinkle: {name:'Twinkle', desc:'Stars on a background', labels:['Background','Star 1','Star 2']},
   fairy:   {name:'Fairy lights', desc:'Flickering bulbs', labels:['Bulb 1','Bulb 2','Bulb 3','Bulb 4']},
-  comet:   {name:'Comet', desc:'A light racing round', labels:['Background','Comet']}
+  comet:   {name:'Comet', desc:'A light racing round', labels:['Background','Comet']},
+  fire:    {name:'Fire', desc:'Flickering flames', labels:['Embers','Flames']},
+  chase:   {name:'Theatre chase', desc:'Marquee lights', labels:['Background','Lights']},
+  wipe:    {name:'Colour wipe', desc:'Fills round, then back', labels:['Colour A','Colour B']},
+  spin:    {name:'Spin', desc:'A turning colour wheel', labels:['Colour A','Colour B']},
+  scanner: {name:'Scanner', desc:'Sweeps back and forth', labels:['Background','Eye']},
+  flash:   {name:'Flash', desc:'Swaps all LEDs at once', labels:['Colour A','Colour B']},
+  confetti:{name:'Confetti', desc:'Random rainbow pops', labels:['Background']}
+};
+const DEFAULTS = {
+  solid:[[0,0,255]], rainbow:[], breathe:[[255,0,0],[0,160,0]], stripes:[[255,0,0],[255,255,255]],
+  twinkle:[[0,5,40],[255,255,255],[255,120,0]], fairy:[[255,0,0],[0,160,0],[255,120,0],[0,40,255]],
+  comet:[[0,0,0],[0,180,255]], fire:[[160,10,0],[255,150,0]], chase:[[10,0,0],[255,180,40]],
+  wipe:[[255,0,120],[0,200,255]], spin:[[150,0,255],[0,255,180]], scanner:[[10,0,0],[255,0,0]],
+  flash:[[255,0,0],[0,0,255]], confetti:[[0,0,0]]
 };
 const SWATCH = [[255,0,0],[255,120,0],[255,220,0],[0,180,0],[0,200,200],[0,60,255],[150,0,255],[255,0,160],[255,255,255],[0,0,0]];
 const W=[255,255,255],R=[255,0,0],G=[0,160,0],GO=[255,120,0],B=[0,40,255],NB=[0,5,40],K=[0,0,0];
 const st = (fx,cols,speed=1)=>({fx,cols:[...cols,...[R,G,W,B]].slice(0,4).map(c=>[...c]),speed});
 const THEMES = {
   'Christmas': ()=>[st('stripes',[R,W]),st('twinkle',[NB,W,GO]),st('breathe',[R,G]),st('fairy',[R,G,GO,B])],
-  'Rainbow party': ()=>[st('rainbow',[]),st('comet',[[20,0,40],[255,0,180]],1.5),st('stripes',[[255,0,200],[0,200,255]],1.5)],
-  'Ocean calm': ()=>[st('breathe',[[0,40,120],[0,200,180]],0.6),st('twinkle',[[0,20,60],[0,255,220],W],0.8),st('comet',[[0,10,40],[0,180,255]],0.7)],
+  'Winter snow': ()=>[st('twinkle',[[0,10,50],W,[150,200,255]],0.8),st('spin',[[0,30,120],[200,230,255]],0.5),st('confetti',[[0,5,30]],0.5)],
+  'New Year’s Eve': ()=>[st('confetti',[K],1.5),st('chase',[[20,10,0],[255,170,40]],1.3),st('flash',[[255,170,40],W]),st('twinkle',[K,[255,170,40],W],1.5)],
+  'Valentine’s': ()=>[st('breathe',[[255,0,60],[255,120,170]],0.7),st('twinkle',[[60,0,20],[255,140,180],W]),st('comet',[[40,0,15],[255,0,80]],0.8)],
+  'Easter': ()=>[st('fairy',[[255,180,200],[255,240,120],[150,255,180],[170,190,255]],0.6),st('breathe',[[255,240,120],[150,255,180]],0.6),st('wipe',[[255,180,200],[170,190,255]],0.7)],
+  'St Patrick’s Day': ()=>[st('stripes',[[0,180,40],W]),st('twinkle',[[0,40,0],[0,255,80],[255,170,40]]),st('spin',[[0,120,20],[180,255,0]],0.8)],
   'Halloween': ()=>[st('breathe',[[255,80,0],[120,0,200]]),st('comet',[[20,0,30],[255,100,0]],1.2),st('twinkle',[[30,0,40],[255,120,0],[0,255,60]])],
+  'Bonfire Night': ()=>[st('fire',[[160,10,0],[255,150,0]]),st('confetti',[K],1.2),st('scanner',[[10,0,0],[255,90,0]],1.2),st('twinkle',[[10,0,20],[255,200,80],[255,60,200]],1.4)],
+  'Diwali': ()=>[st('fairy',[[255,140,0],[255,0,100],[255,200,40],[160,0,255]],0.7),st('twinkle',[[60,20,0],[255,200,40],W]),st('spin',[[255,90,0],[255,0,120]],0.6)],
+  'Rainbow party': ()=>[st('rainbow',[]),st('comet',[[20,0,40],[255,0,180]],1.5),st('stripes',[[255,0,200],[0,200,255]],1.5)],
+  'Disco': ()=>[st('chase',[[30,0,40],[255,0,200]],1.6),st('flash',[[0,200,255],[255,0,160]],2),st('confetti',[K],2),st('scanner',[[0,0,30],[0,255,200]],2)],
+  'Retro arcade': ()=>[st('scanner',[[10,0,0],R],1.2),st('chase',[[0,0,30],[0,255,255]]),st('wipe',[[255,0,200],[0,255,120]],1.2)],
+  'Ocean calm': ()=>[st('breathe',[[0,40,120],[0,200,180]],0.6),st('twinkle',[[0,20,60],[0,255,220],W],0.8),st('comet',[[0,10,40],[0,180,255]],0.7)],
+  'Sunset': ()=>[st('spin',[[255,60,0],[150,0,120]],0.4),st('breathe',[[255,120,0],[200,0,80]],0.4),st('fire',[[120,0,60],[255,120,0]],0.5)],
+  'Forest': ()=>[st('breathe',[[0,90,20],[120,200,0]],0.5),st('twinkle',[[0,30,5],[200,255,80],[255,220,120]],0.6),st('spin',[[0,60,10],[0,180,90]],0.4)],
+  'Galaxy': ()=>[st('twinkle',[[10,0,30],W,[160,120,255]],0.7),st('spin',[[40,0,120],[255,0,160]],0.5),st('comet',[[5,0,20],[180,200,255]],0.6)],
+  'Calm and quiet': ()=>[st('breathe',[[0,30,90],[60,0,90]],0.3),st('solid',[[255,120,40]])],
   'SPOKE default': ()=>[st('solid',[[0,0,255]])]
 };
+const THEME_GROUPS = [
+  ['Holidays', ['Christmas','Winter snow','New Year’s Eve','Valentine’s','Easter','St Patrick’s Day','Halloween','Bonfire Night','Diwali']],
+  ['Moods', ['Rainbow party','Disco','Retro arcade','Ocean calm','Sunset','Forest','Galaxy','Calm and quiet','SPOKE default']]
+];
 
 let S = {steps:THEMES['Christmas'](), sel:0, secs:10, bright:3, touchOn:true, touchCol:[255,255,255], midi:true, theme:'Christmas'};
 try { const saved = JSON.parse(localStorage.getItem('spoke-designer-v1')); if (saved && saved.steps && saved.steps.length) S = Object.assign(S, saved); } catch(e) {}
@@ -217,6 +257,7 @@ const blend=(a,b,t)=>[a[0]+(b[0]-a[0])*t|0,a[1]+(b[1]-a[1])*t|0,a[2]+(b[2]-a[2])
 const scale=(c,f)=>[c[0]*f|0,c[1]*f|0,c[2]*f|0];
 const wheel=p=>{p=((p%256)+256)%256; if(p<85) return [255-p*3,p*3,0]; if(p<170){p-=85;return [0,255-p*3,p*3];} p-=170; return [p*3,0,255-p*3];};
 const sparkle=new Array(N).fill(0), pick=new Array(N).fill(1);
+const heat=new Array(N).fill(0), target=new Array(N).fill(0), glow=new Array(N).fill(0), hue=new Array(N).fill(0);
 const RUN = {
   solid:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=c[0];},
   rainbow:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=wheel(Math.floor(Math.floor(i*256/N)+t*40)%256);},
@@ -224,7 +265,14 @@ const RUN = {
   stripes:(t,dt,c)=>{const o=Math.floor(t*8);for(let i=0;i<N;i++)px[i]=Math.floor((i+o)/3)%2==0?c[0]:c[1];},
   twinkle:(t,dt,c)=>{for(let i=0;i<N;i++){if(sparkle[i]>0)sparkle[i]=Math.max(0,sparkle[i]-dt*2);else if(Math.random()<dt*0.75){sparkle[i]=1;pick[i]=Math.random()<.5?1:2;}px[i]=blend(c[0],c[pick[i]],sparkle[i]);}},
   fairy:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=scale(c[i%4],0.6+0.4*(Math.sin(t*3+i*1.7)+1)/2);},
-  comet:(t,dt,c)=>{const h=Math.floor(t*10)%N;for(let i=0;i<N;i++){const d=((h-i)%N+N)%N;px[i]=d<6?blend(c[0],c[1],1-d/6):c[0];}}
+  comet:(t,dt,c)=>{const h=Math.floor(t*10)%N;for(let i=0;i<N;i++){const d=((h-i)%N+N)%N;px[i]=d<6?blend(c[0],c[1],1-d/6):c[0];}},
+  fire:(t,dt,c)=>{for(let i=0;i<N;i++){if(Math.random()<dt*8)target[i]=Math.random();heat[i]+=(target[i]-heat[i])*Math.min(1,dt*10);px[i]=blend(c[0],c[1],heat[i]);}},
+  chase:(t,dt,c)=>{const o=Math.floor(t*6);for(let i=0;i<N;i++)px[i]=(i+o)%3==0?c[1]:c[0];},
+  wipe:(t,dt,c)=>{const pos=Math.floor(t*12)%(N*2),a=pos<N?c[0]:c[1],b=pos<N?c[1]:c[0],p=pos%N;for(let i=0;i<N;i++)px[i]=i<=p?a:b;},
+  spin:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=blend(c[0],c[1],(Math.sin(i*2*Math.PI/N-t*3)+1)/2);},
+  scanner:(t,dt,c)=>{const span=N-1,p=Math.floor(t*14)%(span*2),pos=p<span?p:span*2-p;for(let i=0;i<N;i++){const d=Math.abs(i-pos);px[i]=d<4?blend(c[0],c[1],1-d/4):c[0];}},
+  flash:(t,dt,c)=>{const k=Math.floor(t)%2==0?c[0]:c[1];for(let i=0;i<N;i++)px[i]=k;},
+  confetti:(t,dt,c)=>{for(let i=0;i<N;i++){if(glow[i]>0)glow[i]=Math.max(0,glow[i]-dt*1.5);else if(Math.random()<dt*0.6){glow[i]=1;hue[i]=Math.floor(Math.random()*256);}px[i]=blend(c[0],wheel(hue[i]),glow[i]);}}
 };
 
 /* ---------- board drawing ---------- */
@@ -281,11 +329,17 @@ function frame(now){
 
 /* ---------- controls ---------- */
 const dots=s=>`<span class="dots">${s.fx==='rainbow'?'<i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i>':s.cols.slice(0,FX[s.fx].labels.length).map(c=>`<i style="background:${rgb(c)}"></i>`).join('')}</span>`;
+const themeDots=k=>{
+  const cols=THEMES[k]().flatMap(s=>s.fx==='confetti'?[]:s.fx==='rainbow'?[[255,0,0],[255,220,0],[0,200,0],[0,60,255]]:s.cols.slice(0,FX[s.fx].labels.length))
+    .filter(c=>c[0]+c[1]+c[2]>90).filter((c,i,a)=>a.findIndex(d=>d.join()===c.join())===i).slice(0,3);
+  return `<span class="dots">${cols.map(c=>`<i style="background:${rgb(c)}"></i>`).join('')}</span>`;
+};
 function renderThemes(){
-  $('themes').innerHTML=Object.keys(THEMES).map(k=>`<button class="chip" type="button" data-t="${k}" aria-pressed="${S.theme===k}">${k}</button>`).join('');
+  $('themes').innerHTML=THEME_GROUPS.map(([g,ks])=>`<div class="tgrp"><span class="tlab">${g}</span><div class="chips">${ks.map(k=>`<button class="chip" type="button" data-t="${k}" aria-pressed="${S.theme===k}">${themeDots(k)}${k}</button>`).join('')}</div></div>`).join('');
 }
 function renderSteps(){
-  $('steps').innerHTML=S.steps.map((s,i)=>`<button class="chip step" type="button" data-s="${i}" aria-pressed="${i===S.sel}">${dots(s)}${i+1}. ${FX[s.fx].name}<span class="bar"></span></button>`).join('')+(S.steps.length<8?`<button class="chip add" type="button" id="addstep">+ Add effect</button>`:'');
+  const many=S.steps.length>1;
+  $('steps').innerHTML=S.steps.map((s,i)=>`<span class="sgrp${i===S.sel?' on':''}"><button class="chip step" type="button" data-s="${i}" aria-pressed="${i===S.sel}">${dots(s)}${i+1}. ${FX[s.fx].name}<span class="bar"></span></button>${many?`<button class="x" type="button" data-del="${i}" aria-label="Remove effect ${i+1}, ${FX[s.fx].name}" title="Remove">×</button>`:''}</span>`).join('')+(S.steps.length<12?`<button class="chip add" type="button" id="addstep">+ Add effect</button>`:'');
   $('secs').value=S.secs; $('secsv').textContent=S.secs+' s';
   $('secs').disabled=S.steps.length<2;
 }
@@ -307,16 +361,26 @@ function changed(full){ S.theme=full==='theme'?S.theme:null; if(full!=='theme') 
 
 $('themes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.steps=THEMES[b.dataset.t]();S.sel=0;S.theme=b.dataset.t;S.touchCol=b.dataset.t==='SPOKE default'?[255,0,255]:[255,255,255];renderThemes();renderSteps();renderEdit();renderSettings();jump(0);changed('theme');});
 $('steps').addEventListener('click',e=>{
-  if(e.target.closest('#addstep')){const c=S.steps[S.sel];S.steps.push({fx:'twinkle',cols:c.cols.map(x=>[...x]),speed:1});S.sel=S.steps.length-1;}
+  const del=e.target.closest('[data-del]');
+  if(del){removeStep(+del.dataset.del);return;}
+  if(e.target.closest('#addstep')){const used=new Set(S.steps.map(s=>s.fx));const fx=Object.keys(FX).find(k=>!used.has(k))||'twinkle';S.steps.push(st(fx,DEFAULTS[fx]));S.sel=S.steps.length-1;}
   else {const b=e.target.closest('[data-s]');if(!b)return;S.sel=+b.dataset.s;}
   renderSteps();renderEdit();jump(S.sel);changed();
 });
 $('secs').addEventListener('input',e=>{S.secs=+e.target.value;$('secsv').textContent=S.secs+' s';changed();});
-$('fxgrid').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;S.steps[S.sel].fx=b.dataset.fx;renderSteps();renderEdit();jump(S.sel);changed();});
+$('fxgrid').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;const fx=b.dataset.fx,s=S.steps[S.sel];if(s.fx!==fx){S.steps[S.sel]=st(fx,DEFAULTS[fx],s.speed);}renderSteps();renderEdit();jump(S.sel);changed();});
+function removeStep(i){
+  if(S.steps.length<2)return;
+  S.steps.splice(i,1);
+  if(S.sel>i||S.sel>=S.steps.length)S.sel=Math.max(0,S.sel-1);
+  renderSteps();renderEdit();jump(S.sel);changed();
+  msgSteps(`Removed effect ${i+1}.`);
+}
+const msgSteps=t=>{$('stepmsg').textContent=t;clearTimeout(msgSteps.h);msgSteps.h=setTimeout(()=>{$('stepmsg').textContent='';},2500);};
 $('cols').addEventListener('input',e=>{if(e.target.dataset.c==null)return;S.steps[S.sel].cols[+e.target.dataset.c]=unhex(e.target.value);renderSteps();changed();});
 $('cols').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const i=+b.dataset.c,w=b.dataset.w.split(',').map(Number);S.steps[S.sel].cols[i]=w;$('c'+i).value=hex(w);renderSteps();changed();});
 $('speed').addEventListener('input',e=>{S.steps[S.sel].speed=+e.target.value;$('speedv').textContent=S.steps[S.sel].speed.toFixed(1)+'×';changed();});
-$('remove').addEventListener('click',()=>{if(S.steps.length<2)return;S.steps.splice(S.sel,1);S.sel=Math.max(0,S.sel-1);renderSteps();renderEdit();jump(S.sel);changed();});
+$('remove').addEventListener('click',()=>removeStep(S.sel));
 $('bright').addEventListener('input',e=>{S.bright=+e.target.value;$('brightv').textContent=S.bright+'%';changed();});
 $('touchon').addEventListener('change',e=>{S.touchOn=e.target.checked;$('touchrow').hidden=!S.touchOn;changed();});
 $('touchcol').addEventListener('input',e=>{S.touchCol=unhex(e.target.value);changed();});
@@ -331,7 +395,7 @@ function genPy(){
   L.push('# SPOKE light show, made with the SPOKE light designer',
 '# Copy this file onto the CIRCUITPY drive as code.py',
 '',
-'import time','import math','import random','import board','import touchio','import neopixel','from rainbowio import colorwheel');
+'import time','import math','import random','import board','import touchio','import neopixel');
   if(S.midi) L.push('import usb_midi','import adafruit_midi','from adafruit_midi.note_on import NoteOn','from adafruit_midi.note_off import NoteOff');
   L.push('','# ---------- Settings ----------',
 `BRIGHTNESS = ${(S.bright/100).toFixed(2)}`,
@@ -356,15 +420,23 @@ function genPy(){
 'def blend(a, b, amount):',
 '    return (int(a[0] + (b[0] - a[0]) * amount), int(a[1] + (b[1] - a[1]) * amount), int(a[2] + (b[2] - a[2]) * amount))','',
 'def scale(c, f):','    return (int(c[0] * f), int(c[1] * f), int(c[2] * f))','',
+'def wheel(p):','    p = p % 256','    if p < 85:','        return (255 - p * 3, p * 3, 0)','    if p < 170:','        p -= 85','        return (0, 255 - p * 3, p * 3)','    p -= 170','    return (p * 3, 0, 255 - p * 3)','',
 '','# ---------- Effects (t = time, dt = time since last frame, c = colours) ----------');
   const DEF={
 solid:['def solid(t, dt, c):','    pixels.fill(c[0])'],
-rainbow:['def rainbow(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = colorwheel(int(i * 256 // num_pixels + t * 40) % 256)'],
+rainbow:['def rainbow(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = wheel(int(i * 256 // num_pixels + t * 40))'],
 breathe:['def breathe(t, dt, c):','    level = (math.sin(t * 2) + 1) / 2','    for i in range(num_pixels):','        pixels[i] = blend(c[0], c[1], level if i % 2 == 0 else 1 - level)'],
 stripes:['def stripes(t, dt, c):','    offset = int(t * 8)','    for i in range(num_pixels):','        pixels[i] = c[0] if ((i + offset) // 3) % 2 == 0 else c[1]'],
 twinkle:['sparkle = [0.0] * num_pixels','pick = [1] * num_pixels','','def twinkle(t, dt, c):','    for i in range(num_pixels):','        if sparkle[i] > 0:','            sparkle[i] = max(0.0, sparkle[i] - dt * 2)','        elif random.random() < dt * 0.75:','            sparkle[i] = 1.0','            pick[i] = random.choice((1, 2))','        pixels[i] = blend(c[0], c[pick[i]], sparkle[i])'],
 fairy:['def fairy(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = scale(c[i % 4], 0.6 + 0.4 * (math.sin(t * 3 + i * 1.7) + 1) / 2)'],
-comet:['def comet(t, dt, c):','    head = int(t * 10) % num_pixels','    for i in range(num_pixels):','        d = (head - i) % num_pixels','        pixels[i] = blend(c[0], c[1], 1 - d / 6) if d < 6 else c[0]']
+comet:['def comet(t, dt, c):','    head = int(t * 10) % num_pixels','    for i in range(num_pixels):','        d = (head - i) % num_pixels','        pixels[i] = blend(c[0], c[1], 1 - d / 6) if d < 6 else c[0]'],
+fire:['heat = [0.0] * num_pixels','target = [0.0] * num_pixels','','def fire(t, dt, c):','    for i in range(num_pixels):','        if random.random() < dt * 8:','            target[i] = random.random()','        heat[i] += (target[i] - heat[i]) * min(1.0, dt * 10)','        pixels[i] = blend(c[0], c[1], heat[i])'],
+chase:['def chase(t, dt, c):','    offset = int(t * 6)','    for i in range(num_pixels):','        pixels[i] = c[1] if (i + offset) % 3 == 0 else c[0]'],
+wipe:['def wipe(t, dt, c):','    pos = int(t * 12) % (num_pixels * 2)','    a, b = (c[0], c[1]) if pos < num_pixels else (c[1], c[0])','    p = pos % num_pixels','    for i in range(num_pixels):','        pixels[i] = a if i <= p else b'],
+spin:['def spin(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = blend(c[0], c[1], (math.sin(i * 2 * math.pi / num_pixels - t * 3) + 1) / 2)'],
+scanner:['def scanner(t, dt, c):','    span = num_pixels - 1','    p = int(t * 14) % (span * 2)','    pos = p if p < span else span * 2 - p','    for i in range(num_pixels):','        d = abs(i - pos)','        pixels[i] = blend(c[0], c[1], 1 - d / 4) if d < 4 else c[0]'],
+flash:['def flash(t, dt, c):','    pixels.fill(c[0] if int(t) % 2 == 0 else c[1])'],
+confetti:['glow = [0.0] * num_pixels','hue = [0] * num_pixels','','def confetti(t, dt, c):','    for i in range(num_pixels):','        if glow[i] > 0:','            glow[i] = max(0.0, glow[i] - dt * 1.5)','        elif random.random() < dt * 0.6:','            glow[i] = 1.0','            hue[i] = random.randint(0, 255)','        pixels[i] = blend(c[0], wheel(hue[i]), glow[i])']
   };
   used.forEach(k=>L.push(...DEF[k],''));
   L.push(`EFFECTS = {${used.map(k=>`"${k}": ${k}`).join(', ')}}`,'',
