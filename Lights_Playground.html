@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPOKE Light Designer</title>
-<meta name="claude:search" content="An interactive designer for the 27 NeoPixel LEDs on a SPOKE capacitive touch board. Pick a theme or build a playlist of effects or pick from 18 holiday and mood themes, with effects such as rainbow, twinkle, fire, scanner, confetti and fairy lights, choose colours and speed, and watch a live preview of the round board. Then send the ready-made CircuitPython code.py straight to the board's CIRCUITPY drive. A light show editor and code generator.">
+<meta name="claude:search" content="An interactive designer for the 27 NeoPixel LEDs on a SPOKE capacitive touch board. Pick a theme or build a playlist of effects or pick from 18 holiday and mood themes, with effects such as rainbow, twinkle, fire, scanner, confetti and fairy lights, choose colours and speed, and choose what happens at a pad when it is touched (flares, ripples, glow, sparkle), and watch a live preview of the round board. Then send the ready-made CircuitPython code.py straight to the board's CIRCUITPY drive. A light show editor and code generator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
 .step{position:relative;overflow:hidden}
 .step .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--y)}
 .add{border-style:dashed}
+.tcpick{width:64px;height:40px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);cursor:pointer}
 .tgrp+.tgrp{margin-top:14px}
 .tlab{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 .sgrp{display:inline-flex;align-items:stretch}
@@ -131,15 +132,25 @@ input[type=range]{accent-color:var(--ink);width:100%;height:32px}
   </div>
 
   <div class="card">
-    <h2><span class="num">4</span>Board settings</h2>
+    <h2><span class="num">4</span>When a pad is touched</h2>
+    <p class="hint">These start at the pad you touch. Press and hold a pad on the board to try one.</p>
+    <div class="fxgrid" id="tfxgrid"></div>
+    <div id="tcolrow">
+      <div class="row">
+        <label class="tog"><input type="radio" name="tcm" id="tcone"> One colour</label>
+        <input type="color" id="touchcol" aria-label="Touch colour" class="tcpick">
+      </div>
+      <label class="tog"><input type="radio" name="tcm" id="tcrain"> Rainbow: each pad gets its own colour</label>
+      <div class="row" style="margin-top:4px"><button class="danger" id="demo" type="button">Show me a touch</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">5</span>Board settings</h2>
     <div class="row" style="margin-top:4px">
       <label class="sl"><span>Brightness</span><input type="range" id="bright" min="1" max="30" step="1"><span class="val" id="brightv"></span></label>
     </div>
     <p class="hint" style="margin-top:6px">The real LEDs are much brighter than a screen. 3 to 8% is plenty indoors.</p>
-    <label class="tog"><input type="checkbox" id="touchon"> Light up a pad while it is touched</label>
-    <div class="row" id="touchrow" style="margin-top:0">
-      <div class="col" style="width:150px">Touch colour<input type="color" id="touchcol"></div>
-    </div>
     <label class="tog"><input type="checkbox" id="midi"> Send MIDI notes when pads are touched</label>
   </div>
 </section>
@@ -240,9 +251,10 @@ const THEME_GROUPS = [
   ['Moods', ['Rainbow party','Disco','Retro arcade','Ocean calm','Sunset','Forest','Galaxy','Calm and quiet','SPOKE default']]
 ];
 
-let S = {steps:THEMES['Christmas'](), sel:0, secs:10, bright:3, touchOn:true, touchCol:[255,255,255], midi:true, theme:'Christmas'};
+let S = {steps:THEMES['Christmas'](), sel:0, secs:10, bright:3, touchOn:true, touchCol:[255,255,255], touchRainbow:false, midi:true, theme:'Christmas'};
 try { const saved = JSON.parse(localStorage.getItem('spoke-designer-v1')); if (saved && saved.steps && saved.steps.length) S = Object.assign(S, saved); } catch(e) {}
 if (window.claude?.hot?.data?.steps) S = Object.assign(S, window.claude.hot.data);
+if(!S.touchFx) S.touchFx=S.touchOn===false?'none':'flare';
 window.claude?.hot?.snapshot?.(()=>S);
 const save = ()=>{ try { localStorage.setItem('spoke-designer-v1', JSON.stringify(S)); } catch(e) {} };
 
@@ -301,6 +313,41 @@ svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.pad');if(!g)re
 const untouch=()=>touched.fill(false);
 window.addEventListener('pointerup',untouch);window.addEventListener('pointercancel',untouch);
 
+/* ---------- touch effects: start at the touched pad (same maths as the generated code) ---------- */
+const TFX = {
+  none:   {name:'Nothing', desc:'Animation carries on'},
+  light:  {name:'Light the pad', desc:'Just that LED'},
+  glow:   {name:'Glow', desc:'Pad and neighbours'},
+  flare:  {name:'Flares', desc:'Shoot out both ways'},
+  ripple: {name:'Ripple', desc:'Waves spread outwards'},
+  lap:    {name:'Lap', desc:'Races once round'},
+  sparkle:{name:'Sparkle', desc:'Sparks fizz nearby'},
+  fill:   {name:'Fill', desc:'Spreads while held'}
+};
+const HALF=Math.floor(N/2), EVENT_FX=['flare','ripple','lap'];
+let events=[];
+const hold=new Array(N).fill(0), fillR=new Array(N).fill(0), tsp=new Array(N).fill(0), tspCol=Array.from({length:N},()=>[0,0,0]), prevT=new Array(N).fill(false);
+const padCol=i=>S.touchRainbow?wheel(Math.floor(i*256/N)):S.touchCol;
+function touchOverlay(base,dt){
+  const fx=S.touchFx, out=base.slice();
+  for(let i=0;i<N;i++){ if(touched[i]&&!prevT[i]){ hold[i]=0; if(EVENT_FX.includes(fx)) events.push([i,0]); } prevT[i]=touched[i]; }
+  if(fx==='none'){ events=[]; return out; }
+  const amt=new Array(N).fill(0), col=new Array(N);
+  const mark=(j,a,c)=>{j=((j%N)+N)%N; if(a>amt[j]){amt[j]=a;col[j]=c;}};
+  if(fx==='light'){ for(let i=0;i<N;i++) if(touched[i]) mark(i,1,padCol(i)); }
+  if(fx==='glow'){ for(let i=0;i<N;i++) if(touched[i]) for(let o=-3;o<4;o++) mark(i+o,1-Math.abs(o)/4,padCol(i)); }
+  if(fx==='flare'){ for(const ev of events){ const [i,age]=ev,c=padCol(i),head=age*15; mark(i,Math.max(0,1-age*2),c); for(let d=1;d<=HALF;d++) if(head-3<d&&d<=head){const a=1-(head-d)/3;mark(i+d,a,c);mark(i-d,a,c);} ev[1]+=dt; } events=events.filter(ev=>ev[1]*15-3<=HALF); }
+  if(fx==='ripple'){ for(let i=0;i<N;i++) if(touched[i]){ hold[i]+=dt; if(hold[i]>=0.7){hold[i]=0;events.push([i,0]);} }
+    for(const ev of events){ const [i,age]=ev,c=padCol(i),r=age*10,fade=1-age/1.5; for(let d=0;d<=HALF;d++){const a=(1-Math.abs(d-r)/2)*fade; if(a>0){mark(i+d,a,c);mark(i-d,a,c);}} ev[1]+=dt; } events=events.filter(ev=>ev[1]<=1.5); }
+  if(fx==='lap'){ for(const ev of events){ const [i,age]=ev,c=padCol(i),pos=Math.floor(age*20); for(let k=0;k<5;k++){const o=pos-k; if(o>=0&&o<=N) mark(i+o,1-k/5,c);} ev[1]+=dt; } events=events.filter(ev=>ev[1]*20<=N+5); }
+  if(fx==='sparkle'){ for(let j=0;j<N;j++) tsp[j]=Math.max(0,tsp[j]-dt*3);
+    for(let i=0;i<N;i++) if(touched[i]) for(let o=-4;o<5;o++) if(Math.random()<dt*4){const j=((i+o)%N+N)%N;tsp[j]=1;tspCol[j]=padCol(i);}
+    for(let j=0;j<N;j++) if(tsp[j]>0) mark(j,tsp[j],tspCol[j]); }
+  if(fx==='fill'){ for(let i=0;i<N;i++){ fillR[i]=touched[i]?Math.min(HALF+1,fillR[i]+dt*8):Math.max(0,fillR[i]-dt*15); if(fillR[i]>0){const c=padCol(i); for(let d=0;d<=HALF;d++){const a=Math.min(1,fillR[i]-d); if(a>0){mark(i+d,a,c);mark(i-d,a,c);}}} } }
+  for(let j=0;j<N;j++) if(amt[j]>0) out[j]=blend(out[j],col[j],Math.min(1,amt[j]));
+  return out;
+}
+
 /* ---------- playback ---------- */
 let step=0, stepStart=performance.now(), tEff=0, last=performance.now(), paused=false;
 const jump=i=>{step=i;stepStart=performance.now();tEff=0;const s=S.steps[i];if(!s)return;$('np').textContent=FX[s.fx].name;$('npn').textContent=S.steps.length>1?`(${i+1} of ${S.steps.length})`:'';};
@@ -313,8 +360,9 @@ function frame(now){
     RUN[s.fx](tEff,dt*s.speed,s.cols);
   }
   const bn=(S.bright-1)/29, core=0.85+0.15*bn, glow=0.5+0.5*bn;
+  const disp=touchOverlay(px,dt);
   for(let i=0;i<N;i++){
-    let c=px[i]; if(S.touchOn && touched[i]) c=S.touchCol;
+    const c=disp[i];
     const lit=c[0]+c[1]+c[2]>12;
     leds[i].setAttribute('fill', lit?rgb(blend(scale(c,core),[255,255,255],0.18)):'#e9e6dc');
     const col=rgb(c);
@@ -354,12 +402,13 @@ function renderEdit(){
 }
 function renderSettings(){
   $('bright').value=S.bright; $('brightv').textContent=S.bright+'%';
-  $('touchon').checked=S.touchOn; $('touchcol').value=hex(S.touchCol); $('touchrow').hidden=!S.touchOn;
+  $('tfxgrid').innerHTML=Object.entries(TFX).map(([k,f])=>`<button class="fx" type="button" data-tfx="${k}" aria-pressed="${S.touchFx===k}"><b>${f.name}</b><span>${f.desc}</span></button>`).join('');
+  $('touchcol').value=hex(S.touchCol); $('tcone').checked=!S.touchRainbow; $('tcrain').checked=S.touchRainbow; $('tcolrow').hidden=S.touchFx==='none';
   $('midi').checked=S.midi;
 }
 function changed(full){ S.theme=full==='theme'?S.theme:null; if(full!=='theme') renderThemes(); save(); updateCode(); }
 
-$('themes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.steps=THEMES[b.dataset.t]();S.sel=0;S.theme=b.dataset.t;S.touchCol=b.dataset.t==='SPOKE default'?[255,0,255]:[255,255,255];renderThemes();renderSteps();renderEdit();renderSettings();jump(0);changed('theme');});
+$('themes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.steps=THEMES[b.dataset.t]();S.sel=0;S.theme=b.dataset.t;if(b.dataset.t==='SPOKE default'){S.touchCol=[255,0,255];S.touchFx='light';S.touchRainbow=false;}renderThemes();renderSteps();renderEdit();renderSettings();jump(0);changed('theme');});
 $('steps').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]');
   if(del){removeStep(+del.dataset.del);return;}
@@ -382,12 +431,39 @@ $('cols').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!
 $('speed').addEventListener('input',e=>{S.steps[S.sel].speed=+e.target.value;$('speedv').textContent=S.steps[S.sel].speed.toFixed(1)+'×';changed();});
 $('remove').addEventListener('click',()=>removeStep(S.sel));
 $('bright').addEventListener('input',e=>{S.bright=+e.target.value;$('brightv').textContent=S.bright+'%';changed();});
-$('touchon').addEventListener('change',e=>{S.touchOn=e.target.checked;$('touchrow').hidden=!S.touchOn;changed();});
-$('touchcol').addEventListener('input',e=>{S.touchCol=unhex(e.target.value);changed();});
+$('tfxgrid').addEventListener('click',e=>{const b=e.target.closest('[data-tfx]');if(!b)return;S.touchFx=b.dataset.tfx;events=[];renderSettings();changed();if(S.touchFx!=='none')demo();});
+$('touchcol').addEventListener('input',e=>{S.touchCol=unhex(e.target.value);S.touchRainbow=false;$('tcone').checked=true;changed();});
+$('tcone').addEventListener('change',()=>{S.touchRainbow=false;changed();});
+$('tcrain').addEventListener('change',()=>{S.touchRainbow=true;changed();});
+let demoT=null;
+const demo=()=>{const p=Math.floor(Math.random()*N);touched.fill(false);touched[p]=true;clearTimeout(demoT);demoT=setTimeout(()=>{touched[p]=false;},S.touchFx==='fill'||S.touchFx==='ripple'||S.touchFx==='sparkle'?1600:500);};
+$('demo').addEventListener('click',demo);
 $('midi').addEventListener('change',e=>{S.midi=e.target.checked;changed();});
 $('pause').addEventListener('click',e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause';});
 
 /* ---------- CircuitPython generator ---------- */
+function touchPy(){
+  const fx=S.touchFx; if(fx==='none') return [];
+  const B={
+light:['    for i in range(num_pixels):','        if touched[i]:','            mark(i, 1.0, pad_colour(i))'],
+glow:['    for i in range(num_pixels):','        if touched[i]:','            for o in range(-3, 4):','                mark(i + o, 1 - abs(o) / 4, pad_colour(i))'],
+flare:['    for ev in events:','        i, age = ev','        c = pad_colour(i)','        head = age * 15','        mark(i, max(0.0, 1 - age * 2), c)','        for d in range(1, HALF + 1):','            if head - 3 < d <= head:','                a = 1 - (head - d) / 3','                mark(i + d, a, c)','                mark(i - d, a, c)','        ev[1] += dt','    events = [ev for ev in events if ev[1] * 15 - 3 <= HALF]'],
+ripple:['    for i in range(num_pixels):','        if touched[i]:','            hold[i] += dt','            if hold[i] >= 0.7:','                hold[i] = 0.0','                events.append([i, 0.0])','    for ev in events:','        i, age = ev','        c = pad_colour(i)','        r = age * 10','        fade = 1 - age / 1.5','        for d in range(HALF + 1):','            a = (1 - abs(d - r) / 2) * fade','            if a > 0:','                mark(i + d, a, c)','                mark(i - d, a, c)','        ev[1] += dt','    events = [ev for ev in events if ev[1] <= 1.5]'],
+lap:['    for ev in events:','        i, age = ev','        c = pad_colour(i)','        pos = int(age * 20)','        for k in range(5):','            o = pos - k','            if 0 <= o <= num_pixels:','                mark(i + o, 1 - k / 5, c)','        ev[1] += dt','    events = [ev for ev in events if ev[1] * 20 <= num_pixels + 5]'],
+sparkle:['    for j in range(num_pixels):','        tsp[j] = max(0.0, tsp[j] - dt * 3)','    for i in range(num_pixels):','        if touched[i]:','            for o in range(-4, 5):','                if random.random() < dt * 4:','                    j = (i + o) % num_pixels','                    tsp[j] = 1.0','                    tsp_col[j] = pad_colour(i)','    for j in range(num_pixels):','        if tsp[j] > 0:','            mark(j, tsp[j], tsp_col[j])'],
+fill:['    for i in range(num_pixels):','        if touched[i]:','            fill_r[i] = min(HALF + 1.0, fill_r[i] + dt * 8)','        else:','            fill_r[i] = max(0.0, fill_r[i] - dt * 15)','        if fill_r[i] > 0:','            c = pad_colour(i)','            for d in range(HALF + 1):','                a = min(1.0, fill_r[i] - d)','                if a > 0:','                    mark(i + d, a, c)','                    mark(i - d, a, c)']
+  };
+  const L=['','# ---------- Touch effect: starts at the pad you touch ----------','HALF = num_pixels // 2','events = []  # [pad, age in seconds] for effects that travel'];
+  if(fx==='ripple') L.push('hold = [0.0] * num_pixels');
+  if(fx==='fill') L.push('fill_r = [0.0] * num_pixels');
+  if(fx==='sparkle') L.push('tsp = [0.0] * num_pixels','tsp_col = [(0, 0, 0)] * num_pixels');
+  L.push('','def pad_colour(i):','    if TOUCH_COLOUR == "rainbow":','        return wheel(i * 256 // num_pixels)','    return TOUCH_COLOUR','',
+'def touch_overlay(dt):','    global events','    amount = [0.0] * num_pixels','    colour = [(0, 0, 0)] * num_pixels','',
+'    def mark(j, a, c):','        j %= num_pixels','        if a > amount[j]:','            amount[j] = a','            colour[j] = c','',
+...B[fx],'',
+'    for j in range(num_pixels):','        if amount[j] > 0:','            frame[j] = blend(frame[j], colour[j], min(1.0, amount[j]))','');
+  return L;
+}
 const tup=c=>`(${c.join(', ')})`;
 function genPy(){
   const used=[...new Set(S.steps.map(s=>s.fx))];
@@ -400,7 +476,8 @@ function genPy(){
   L.push('','# ---------- Settings ----------',
 `BRIGHTNESS = ${(S.bright/100).toFixed(2)}`,
 `SECONDS_PER_EFFECT = ${S.secs}`,
-`TOUCH_COLOUR = ${S.touchOn?tup(S.touchCol):'None'}  # colour of a pad while touched, or None`,
+`TOUCH_EFFECT = "${S.touchFx}"  # what happens at a pad when you touch it`,
+`TOUCH_COLOUR = ${S.touchRainbow?'"rainbow"':tup(S.touchCol)}  # a colour, or "rainbow" for a different colour on each pad`,
 '','# The effects to play, in order: (effect, colours, speed)','PLAYLIST = [');
   S.steps.forEach(s=>{const k=FX[s.fx].labels.length;L.push(`    ("${s.fx}", [${s.cols.slice(0,k).map(tup).join(', ')}], ${s.speed.toFixed(1)}),`);});
   L.push(']','',
@@ -415,31 +492,34 @@ function genPy(){
   if(S.midi) L.push('midi = adafruit_midi.MIDI(midi_out=usb_midi.ports[1], out_channel=0)');
   L.push('num_pixels = len(touch_sensors)',
 'pixels = neopixel.NeoPixel(board.GP0, num_pixels, brightness=BRIGHTNESS, auto_write=False)',
-'touched = [False] * num_pixels','',
+'touched = [False] * num_pixels','frame = [(0, 0, 0)] * num_pixels  # the picture being drawn, sent to the LEDs each frame','',
 '','# ---------- Colour helpers ----------',
 'def blend(a, b, amount):',
 '    return (int(a[0] + (b[0] - a[0]) * amount), int(a[1] + (b[1] - a[1]) * amount), int(a[2] + (b[2] - a[2]) * amount))','',
+'def fill(c):','    for i in range(num_pixels):','        frame[i] = c','',
 'def scale(c, f):','    return (int(c[0] * f), int(c[1] * f), int(c[2] * f))','',
 'def wheel(p):','    p = p % 256','    if p < 85:','        return (255 - p * 3, p * 3, 0)','    if p < 170:','        p -= 85','        return (0, 255 - p * 3, p * 3)','    p -= 170','    return (p * 3, 0, 255 - p * 3)','',
 '','# ---------- Effects (t = time, dt = time since last frame, c = colours) ----------');
   const DEF={
-solid:['def solid(t, dt, c):','    pixels.fill(c[0])'],
-rainbow:['def rainbow(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = wheel(int(i * 256 // num_pixels + t * 40))'],
-breathe:['def breathe(t, dt, c):','    level = (math.sin(t * 2) + 1) / 2','    for i in range(num_pixels):','        pixels[i] = blend(c[0], c[1], level if i % 2 == 0 else 1 - level)'],
-stripes:['def stripes(t, dt, c):','    offset = int(t * 8)','    for i in range(num_pixels):','        pixels[i] = c[0] if ((i + offset) // 3) % 2 == 0 else c[1]'],
-twinkle:['sparkle = [0.0] * num_pixels','pick = [1] * num_pixels','','def twinkle(t, dt, c):','    for i in range(num_pixels):','        if sparkle[i] > 0:','            sparkle[i] = max(0.0, sparkle[i] - dt * 2)','        elif random.random() < dt * 0.75:','            sparkle[i] = 1.0','            pick[i] = random.choice((1, 2))','        pixels[i] = blend(c[0], c[pick[i]], sparkle[i])'],
-fairy:['def fairy(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = scale(c[i % 4], 0.6 + 0.4 * (math.sin(t * 3 + i * 1.7) + 1) / 2)'],
-comet:['def comet(t, dt, c):','    head = int(t * 10) % num_pixels','    for i in range(num_pixels):','        d = (head - i) % num_pixels','        pixels[i] = blend(c[0], c[1], 1 - d / 6) if d < 6 else c[0]'],
-fire:['heat = [0.0] * num_pixels','target = [0.0] * num_pixels','','def fire(t, dt, c):','    for i in range(num_pixels):','        if random.random() < dt * 8:','            target[i] = random.random()','        heat[i] += (target[i] - heat[i]) * min(1.0, dt * 10)','        pixels[i] = blend(c[0], c[1], heat[i])'],
-chase:['def chase(t, dt, c):','    offset = int(t * 6)','    for i in range(num_pixels):','        pixels[i] = c[1] if (i + offset) % 3 == 0 else c[0]'],
-wipe:['def wipe(t, dt, c):','    pos = int(t * 12) % (num_pixels * 2)','    a, b = (c[0], c[1]) if pos < num_pixels else (c[1], c[0])','    p = pos % num_pixels','    for i in range(num_pixels):','        pixels[i] = a if i <= p else b'],
-spin:['def spin(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = blend(c[0], c[1], (math.sin(i * 2 * math.pi / num_pixels - t * 3) + 1) / 2)'],
-scanner:['def scanner(t, dt, c):','    span = num_pixels - 1','    p = int(t * 14) % (span * 2)','    pos = p if p < span else span * 2 - p','    for i in range(num_pixels):','        d = abs(i - pos)','        pixels[i] = blend(c[0], c[1], 1 - d / 4) if d < 4 else c[0]'],
-flash:['def flash(t, dt, c):','    pixels.fill(c[0] if int(t) % 2 == 0 else c[1])'],
-confetti:['glow = [0.0] * num_pixels','hue = [0] * num_pixels','','def confetti(t, dt, c):','    for i in range(num_pixels):','        if glow[i] > 0:','            glow[i] = max(0.0, glow[i] - dt * 1.5)','        elif random.random() < dt * 0.6:','            glow[i] = 1.0','            hue[i] = random.randint(0, 255)','        pixels[i] = blend(c[0], wheel(hue[i]), glow[i])']
+solid:['def solid(t, dt, c):','    fill(c[0])'],
+rainbow:['def rainbow(t, dt, c):','    for i in range(num_pixels):','        frame[i] = wheel(int(i * 256 // num_pixels + t * 40))'],
+breathe:['def breathe(t, dt, c):','    level = (math.sin(t * 2) + 1) / 2','    for i in range(num_pixels):','        frame[i] = blend(c[0], c[1], level if i % 2 == 0 else 1 - level)'],
+stripes:['def stripes(t, dt, c):','    offset = int(t * 8)','    for i in range(num_pixels):','        frame[i] = c[0] if ((i + offset) // 3) % 2 == 0 else c[1]'],
+twinkle:['sparkle = [0.0] * num_pixels','pick = [1] * num_pixels','','def twinkle(t, dt, c):','    for i in range(num_pixels):','        if sparkle[i] > 0:','            sparkle[i] = max(0.0, sparkle[i] - dt * 2)','        elif random.random() < dt * 0.75:','            sparkle[i] = 1.0','            pick[i] = random.choice((1, 2))','        frame[i] = blend(c[0], c[pick[i]], sparkle[i])'],
+fairy:['def fairy(t, dt, c):','    for i in range(num_pixels):','        frame[i] = scale(c[i % 4], 0.6 + 0.4 * (math.sin(t * 3 + i * 1.7) + 1) / 2)'],
+comet:['def comet(t, dt, c):','    head = int(t * 10) % num_pixels','    for i in range(num_pixels):','        d = (head - i) % num_pixels','        frame[i] = blend(c[0], c[1], 1 - d / 6) if d < 6 else c[0]'],
+fire:['heat = [0.0] * num_pixels','target = [0.0] * num_pixels','','def fire(t, dt, c):','    for i in range(num_pixels):','        if random.random() < dt * 8:','            target[i] = random.random()','        heat[i] += (target[i] - heat[i]) * min(1.0, dt * 10)','        frame[i] = blend(c[0], c[1], heat[i])'],
+chase:['def chase(t, dt, c):','    offset = int(t * 6)','    for i in range(num_pixels):','        frame[i] = c[1] if (i + offset) % 3 == 0 else c[0]'],
+wipe:['def wipe(t, dt, c):','    pos = int(t * 12) % (num_pixels * 2)','    a, b = (c[0], c[1]) if pos < num_pixels else (c[1], c[0])','    p = pos % num_pixels','    for i in range(num_pixels):','        frame[i] = a if i <= p else b'],
+spin:['def spin(t, dt, c):','    for i in range(num_pixels):','        frame[i] = blend(c[0], c[1], (math.sin(i * 2 * math.pi / num_pixels - t * 3) + 1) / 2)'],
+scanner:['def scanner(t, dt, c):','    span = num_pixels - 1','    p = int(t * 14) % (span * 2)','    pos = p if p < span else span * 2 - p','    for i in range(num_pixels):','        d = abs(i - pos)','        frame[i] = blend(c[0], c[1], 1 - d / 4) if d < 4 else c[0]'],
+flash:['def flash(t, dt, c):','    fill(c[0] if int(t) % 2 == 0 else c[1])'],
+confetti:['glow = [0.0] * num_pixels','hue = [0] * num_pixels','','def confetti(t, dt, c):','    for i in range(num_pixels):','        if glow[i] > 0:','            glow[i] = max(0.0, glow[i] - dt * 1.5)','        elif random.random() < dt * 0.6:','            glow[i] = 1.0','            hue[i] = random.randint(0, 255)','        frame[i] = blend(c[0], wheel(hue[i]), glow[i])']
   };
   used.forEach(k=>L.push(...DEF[k],''));
-  L.push(`EFFECTS = {${used.map(k=>`"${k}": ${k}`).join(', ')}}`,'',
+  L.push(`EFFECTS = {${used.map(k=>`"${k}": ${k}`).join(', ')}}`,'');
+  L.push(...touchPy());
+  L.push(
 '','# ---------- Main loop ----------',
 'step = 0','t = 0.0','last = time.monotonic()','step_start = last','',
 'while True:',
@@ -447,6 +527,8 @@ confetti:['glow = [0.0] * num_pixels','hue = [0] * num_pixels','','def confetti(
 '        if sensor.value:',
 '            if not touched[i]:',
 '                touched[i] = True');
+  if(S.touchFx==='ripple') L.push('                hold[i] = 0.0');
+  if(EVENT_FX.includes(S.touchFx)) L.push('                events.append([i, 0.0])');
   if(S.midi) L.push('                midi.send(NoteOn(midi_notes[i], 120))');
   L.push('        elif touched[i]:','            touched[i] = False');
   if(S.midi) L.push('            midi.send(NoteOff(midi_notes[i], 120))');
@@ -462,10 +544,9 @@ confetti:['glow = [0.0] * num_pixels','hue = [0] * num_pixels','','def confetti(
 '        name, colours, speed = PLAYLIST[step]',
 '        t += dt * speed',
 '        EFFECTS[name](t, dt * speed, colours)',
-'        if TOUCH_COLOUR:',
-'            for i in range(num_pixels):',
-'                if touched[i]:',
-'                    pixels[i] = TOUCH_COLOUR',
+...(S.touchFx!=='none'?['        touch_overlay(dt)']:[]),
+'        for i in range(num_pixels):',
+'            pixels[i] = frame[i]',
 '        pixels.show()','');
   return L.join('\n');
 }
