@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPOKE Light Designer</title>
+<meta name="claude:search" content="An interactive designer for the 27 NeoPixel LEDs on a SPOKE capacitive touch board. Pick a theme or build a playlist of effects such as rainbow, twinkle, stripes, comet and fairy lights, choose colours and speed, and watch a live preview of the round board. Then send the ready-made CircuitPython code.py straight to the board's CIRCUITPY drive. A light show editor and code generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday maker tool, friendly and clear
+   IDEA the SPOKE board itself on a dark workbench, lit up like the real thing
+   PICTURE the round yellow board with 27 glowing LEDs, live, tappable pads
+   COLOUR white / near-black ground, workbench #0e0e10, SPOKE yellow #ffcf00 accent, ink black
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT laptop: board stage left, controls right; phone: title, board, controls, code */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0c);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d5d,#a8a8a8);--line:light-dark(#e2e2e2,#2a2a2c);--panel:light-dark(#f6f6f4,#161618);--y:#ffcf00;--yink:#141414}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;padding:24px max(4vw,16px) 18px}
+.top h1{font-size:clamp(30px,4.4vw,44px)}
+.top p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);border-top:1px solid var(--line)}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#0e0e10;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px 18px;gap:12px}
+@media(min-width:861px){.stage{position:sticky;top:0;height:100svh;max-height:900px}}
+.boardwrap{width:min(100%,520px);aspect-ratio:1}
+.boardwrap svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+.pad{cursor:pointer}
+.nowplaying{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;font-size:14px;color:#bdbdbd;text-align:center}
+.nowplaying b{color:#fff;font-weight:600}
+.pbtn{background:#262628;border:1px solid #3a3a3d;color:#fff;border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer}
+.pbtn:hover{background:#333336}
+</style>
+<header class="top">
+  <div>
+    <h1>SPOKE light designer</h1>
+    <p>Design an animation for the 27 LEDs on your SPOKE, see it on the board, then send it straight to the board. Tap a pad on the board to see what touching it will do.</p>
+  </div>
+</header>
+
+<div class="main">
+<section class="stage" aria-label="Live preview of the SPOKE board">
+  <div class="boardwrap"><svg id="board" viewBox="0 0 400 400" role="img" aria-label="SPOKE board preview with 27 LEDs"></svg></div>
+  <div class="nowplaying">
+    <span>Now playing: <b id="np">Stripes</b> <span id="npn"></span></span>
+    <button class="pbtn" id="pause" type="button">Pause</button>
+  </div>
+</section>
+
+<style>
+.ctrl{padding:20px max(4vw,16px) 40px;display:grid;gap:22px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 18px}
+.card h2{font-size:21px;margin-bottom:4px;display:flex;gap:10px;align-items:center}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--y);color:var(--yink);font-size:15px;flex:none}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:12px;height:12px;border-radius:50%;border:1px solid #0003;display:block}
+.step{position:relative;overflow:hidden}
+.step .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--y)}
+.add{border-style:dashed}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+.fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.fx{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;min-height:64px}
+.fx b{display:block;font-weight:600}
+.fx span{font-size:13px;color:var(--mute)}
+.fx[aria-pressed=true]{border:2px solid var(--ink);padding:9px 11px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.col{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.col input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);cursor:pointer}
+.sw{display:flex;flex-wrap:wrap;gap:4px}
+.sw button{width:22px;height:22px;border-radius:50%;border:1px solid #0003;cursor:pointer;padding:0}
+label.sl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;font-size:15px}
+input[type=range]{accent-color:var(--ink);width:100%;height:32px}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:4.5em;text-align:right}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.tog input{width:22px;height:22px;accent-color:var(--ink)}
+.danger{background:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;color:var(--mute)}
+.none{color:var(--mute);font-size:14px}
+</style>
+<section class="ctrl" aria-label="Controls">
+
+  <div class="card">
+    <h2><span class="num">1</span>Start from a theme</h2>
+    <p class="hint">Pick one to load its effects, then change anything you like.</p>
+    <div class="chips" id="themes"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>Your playlist</h2>
+    <p class="hint">The board plays these effects in turn. Click one to edit it.</p>
+    <div class="chips" id="steps"></div>
+    <div class="row">
+      <label class="sl"><span>Each effect plays for</span><input type="range" id="secs" min="2" max="60" step="1"><span class="val" id="secsv"></span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span>Edit effect <span id="editn" style="font-weight:500"></span></h2>
+    <p class="hint">Choose the effect, its colours and how fast it moves.</p>
+    <div class="fxgrid" id="fxgrid"></div>
+    <div class="cols" id="cols"></div>
+    <div class="row">
+      <label class="sl"><span>Speed</span><input type="range" id="speed" min="0.2" max="3" step="0.1"><span class="val" id="speedv"></span></label>
+    </div>
+    <div class="row"><button class="danger" id="remove" type="button">Remove this effect</button></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span>Board settings</h2>
+    <div class="row" style="margin-top:4px">
+      <label class="sl"><span>Brightness</span><input type="range" id="bright" min="1" max="30" step="1"><span class="val" id="brightv"></span></label>
+    </div>
+    <p class="hint" style="margin-top:6px">The real LEDs are much brighter than a screen. 3 to 8% is plenty indoors.</p>
+    <label class="tog"><input type="checkbox" id="touchon"> Light up a pad while it is touched</label>
+    <div class="row" id="touchrow" style="margin-top:0">
+      <div class="col" style="width:150px">Touch colour<input type="color" id="touchcol"></div>
+    </div>
+    <label class="tog"><input type="checkbox" id="midi"> Send MIDI notes when pads are touched</label>
+  </div>
+</section>
+</div>
+
+<style>
+.get{background:var(--y);color:var(--yink)}
+.getin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px 40px;max-width:1240px}
+@media(max-width:760px){.getin{grid-template-columns:minmax(0,1fr)}}
+.get h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:12px}
+.get ol{margin:0;padding-left:1.3em;display:grid;gap:8px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.big{background:#141414;color:#fff;border:0;border-radius:999px;padding:12px 22px;min-height:48px;font-weight:600;cursor:pointer}
+.big.alt{background:transparent;color:#141414;border:2px solid #141414}
+.big:focus-visible{outline:3px solid #fff}
+#msg{min-height:1.5em;margin-top:10px;font-size:15px;font-weight:600}
+.drive{margin:14px 0 0;font-size:15px}
+.link{background:none;border:0;padding:8px 4px;min-height:44px;text-decoration:underline;cursor:pointer;color:#141414}
+.codebox{background:#141414;color:#e8e8e8;border-radius:12px;overflow:hidden}
+.codebox summary{padding:14px 16px;cursor:pointer;font-weight:600;min-height:44px}
+.codebox pre{margin:0;padding:0 16px 16px;max-height:420px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+</style>
+<section class="band get" style="padding:clamp(28px,4vw,56px) max(4vw,16px)">
+  <div class="getin">
+    <div>
+      <h2>Put it on your SPOKE</h2>
+      <ol>
+        <li>Plug your SPOKE into your computer with a USB cable.</li>
+        <li>Press <b>Send to board</b>. The first time, choose the drive called <b>CIRCUITPY</b> and let your browser edit it.</li>
+        <li>Your SPOKE restarts by itself and plays your light show. The first time, your old code is kept on the board as code_backup.py.</li>
+      </ol>
+      <div class="btns">
+        <button class="big" id="send" type="button">Send to board</button>
+        <button class="big alt" id="copy" type="button">Copy code</button>
+      </div>
+      <p class="drive"><span id="drive">No board connected yet</span> <button class="link" id="forget" type="button" hidden>Use a different board</button></p>
+      <p id="nofs" hidden>Sending straight to the board needs Chrome or Edge on a computer. In other browsers, press Copy code, open code.py on the CIRCUITPY drive, paste over everything and save.</p>
+      <div id="msg" role="status"></div>
+    </div>
+    <details class="codebox" open>
+      <summary>See the code</summary>
+      <pre><code id="code"></code></pre>
+    </details>
+  </div>
+</section>
+
+<script>
+{
+const N = 27;
+const FX = {
+  solid:   {name:'Solid colour', desc:'One steady colour', labels:['Colour']},
+  rainbow: {name:'Rainbow', desc:'Colours flowing round', labels:[]},
+  breathe: {name:'Breathe', desc:'Fades between two', labels:['Colour A','Colour B']},
+  stripes: {name:'Stripes', desc:'Candy-cane bands', labels:['Stripe 1','Stripe 2']},
+  twinkle: {name:'Twinkle', desc:'Stars on a background', labels:['Background','Star 1','Star 2']},
+  fairy:   {name:'Fairy lights', desc:'Flickering bulbs', labels:['Bulb 1','Bulb 2','Bulb 3','Bulb 4']},
+  comet:   {name:'Comet', desc:'A light racing round', labels:['Background','Comet']}
+};
+const SWATCH = [[255,0,0],[255,120,0],[255,220,0],[0,180,0],[0,200,200],[0,60,255],[150,0,255],[255,0,160],[255,255,255],[0,0,0]];
+const W=[255,255,255],R=[255,0,0],G=[0,160,0],GO=[255,120,0],B=[0,40,255],NB=[0,5,40],K=[0,0,0];
+const st = (fx,cols,speed=1)=>({fx,cols:[...cols,...[R,G,W,B]].slice(0,4).map(c=>[...c]),speed});
+const THEMES = {
+  'Christmas': ()=>[st('stripes',[R,W]),st('twinkle',[NB,W,GO]),st('breathe',[R,G]),st('fairy',[R,G,GO,B])],
+  'Rainbow party': ()=>[st('rainbow',[]),st('comet',[[20,0,40],[255,0,180]],1.5),st('stripes',[[255,0,200],[0,200,255]],1.5)],
+  'Ocean calm': ()=>[st('breathe',[[0,40,120],[0,200,180]],0.6),st('twinkle',[[0,20,60],[0,255,220],W],0.8),st('comet',[[0,10,40],[0,180,255]],0.7)],
+  'Halloween': ()=>[st('breathe',[[255,80,0],[120,0,200]]),st('comet',[[20,0,30],[255,100,0]],1.2),st('twinkle',[[30,0,40],[255,120,0],[0,255,60]])],
+  'SPOKE default': ()=>[st('solid',[[0,0,255]])]
+};
+
+let S = {steps:THEMES['Christmas'](), sel:0, secs:10, bright:3, touchOn:true, touchCol:[255,255,255], midi:true, theme:'Christmas'};
+try { const saved = JSON.parse(localStorage.getItem('spoke-designer-v1')); if (saved && saved.steps && saved.steps.length) S = Object.assign(S, saved); } catch(e) {}
+if (window.claude?.hot?.data?.steps) S = Object.assign(S, window.claude.hot.data);
+window.claude?.hot?.snapshot?.(()=>S);
+const save = ()=>{ try { localStorage.setItem('spoke-designer-v1', JSON.stringify(S)); } catch(e) {} };
+
+const $ = id=>document.getElementById(id);
+const hex = c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+const unhex = h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const rgb = c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+
+/* ---------- effects: same maths as the generated CircuitPython ---------- */
+const px = Array.from({length:N},()=>[0,0,0]);
+const blend=(a,b,t)=>[a[0]+(b[0]-a[0])*t|0,a[1]+(b[1]-a[1])*t|0,a[2]+(b[2]-a[2])*t|0];
+const scale=(c,f)=>[c[0]*f|0,c[1]*f|0,c[2]*f|0];
+const wheel=p=>{p=((p%256)+256)%256; if(p<85) return [255-p*3,p*3,0]; if(p<170){p-=85;return [0,255-p*3,p*3];} p-=170; return [p*3,0,255-p*3];};
+const sparkle=new Array(N).fill(0), pick=new Array(N).fill(1);
+const RUN = {
+  solid:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=c[0];},
+  rainbow:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=wheel(Math.floor(Math.floor(i*256/N)+t*40)%256);},
+  breathe:(t,dt,c)=>{const l=(Math.sin(t*2)+1)/2;for(let i=0;i<N;i++)px[i]=blend(c[0],c[1],i%2==0?l:1-l);},
+  stripes:(t,dt,c)=>{const o=Math.floor(t*8);for(let i=0;i<N;i++)px[i]=Math.floor((i+o)/3)%2==0?c[0]:c[1];},
+  twinkle:(t,dt,c)=>{for(let i=0;i<N;i++){if(sparkle[i]>0)sparkle[i]=Math.max(0,sparkle[i]-dt*2);else if(Math.random()<dt*0.75){sparkle[i]=1;pick[i]=Math.random()<.5?1:2;}px[i]=blend(c[0],c[pick[i]],sparkle[i]);}},
+  fairy:(t,dt,c)=>{for(let i=0;i<N;i++)px[i]=scale(c[i%4],0.6+0.4*(Math.sin(t*3+i*1.7)+1)/2);},
+  comet:(t,dt,c)=>{const h=Math.floor(t*10)%N;for(let i=0;i<N;i++){const d=((h-i)%N+N)%N;px[i]=d<6?blend(c[0],c[1],1-d/6):c[0];}}
+};
+
+/* ---------- board drawing ---------- */
+const svg=$('board'), NS='http://www.w3.org/2000/svg';
+let html=`<defs>`;
+for(let i=0;i<N;i++) html+=`<radialGradient id="h${i}"><stop offset="0" stop-color="#000" stop-opacity=".95"/><stop offset=".45" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
+html+=`<radialGradient id="pcb" cx=".4" cy=".35"><stop offset="0" stop-color="#ffdb3d"/><stop offset="1" stop-color="#f0b800"/></radialGradient></defs>`;
+html+=`<circle cx="203" cy="206" r="192" fill="#000" opacity=".5"/><circle cx="200" cy="200" r="192" fill="url(#pcb)"/><circle cx="200" cy="200" r="189" fill="none" stroke="#fff6" stroke-width="2"/>`;
+const ang=i=>(-90+i*360/N)*Math.PI/180;
+for(let i=0;i<N;i++){
+  const a=ang(i),deg=-90+i*360/N, x=200+Math.cos(a)*172, y=200+Math.sin(a)*172;
+  html+=`<g class="pad" data-i="${i}"><title>Pad ${i+1}: press and hold to test touch</title><rect x="${x-13}" y="${y-17}" width="26" height="34" rx="9" transform="rotate(${deg+90} ${x} ${y})" fill="#141414"/><circle cx="${x}" cy="${y}" r="6" fill="#c9a227"/></g>`;
+}
+html+=`<circle cx="200" cy="200" r="104" fill="#141414"/><circle cx="200" cy="200" r="104" fill="none" stroke="#ffcf00" stroke-width="2" opacity=".35"/>`;
+html+=`<text x="200" y="214" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="44" fill="#ffcf00" letter-spacing="2">SPOKE</text>`;
+html+=`<rect x="186" y="262" width="28" height="18" rx="4" fill="#333"/><circle cx="200" cy="271" r="5" fill="#777"/><text x="200" y="296" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" fill="#888">RESET</text>`;
+for(let i=0;i<N;i++){
+  const a=ang(i),deg=-90+i*360/N, x=200+Math.cos(a)*132, y=200+Math.sin(a)*132;
+  html+=`<circle cx="${x}" cy="${y}" r="24" fill="url(#h${i})" pointer-events="none"/><rect id="l${i}" x="${x-7}" y="${y-7}" width="14" height="14" rx="2.5" transform="rotate(${deg} ${x} ${y})" fill="#eee" stroke="#0006" stroke-width="1" pointer-events="none"/>`;
+}
+svg.innerHTML=html;
+const stops=[...Array(N)].map((_,i)=>[...document.querySelectorAll(`#h${i} stop`)]);
+const leds=[...Array(N)].map((_,i)=>$('l'+i));
+const touched=new Array(N).fill(false);
+svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.pad');if(!g)return;touched[+g.dataset.i]=true;e.preventDefault();});
+const untouch=()=>touched.fill(false);
+window.addEventListener('pointerup',untouch);window.addEventListener('pointercancel',untouch);
+
+/* ---------- playback ---------- */
+let step=0, stepStart=performance.now(), tEff=0, last=performance.now(), paused=false;
+const jump=i=>{step=i;stepStart=performance.now();tEff=0;const s=S.steps[i];if(!s)return;$('np').textContent=FX[s.fx].name;$('npn').textContent=S.steps.length>1?`(${i+1} of ${S.steps.length})`:'';};
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000); last=now;
+  if(!paused){
+    if(step>=S.steps.length) jump(0);
+    if(S.steps.length>1 && now-stepStart>=S.secs*1000){ jump((step+1)%S.steps.length); }
+    const s=S.steps[step]; tEff+=dt*s.speed;
+    RUN[s.fx](tEff,dt*s.speed,s.cols);
+  }
+  const bn=(S.bright-1)/29, core=0.85+0.15*bn, glow=0.5+0.5*bn;
+  for(let i=0;i<N;i++){
+    let c=px[i]; if(S.touchOn && touched[i]) c=S.touchCol;
+    const lit=c[0]+c[1]+c[2]>12;
+    leds[i].setAttribute('fill', lit?rgb(blend(scale(c,core),[255,255,255],0.18)):'#e9e6dc');
+    const col=rgb(c);
+    stops[i][0].setAttribute('stop-color',col);stops[i][1].setAttribute('stop-color',col);
+    stops[i][0].setAttribute('stop-opacity',lit?(.95*glow).toFixed(2):0);stops[i][1].setAttribute('stop-opacity',lit?(.4*glow).toFixed(2):0);
+  }
+  const bar=document.querySelector(`#steps [data-s="${step}"] .bar`);
+  document.querySelectorAll('#steps .bar').forEach(b=>{if(b!==bar)b.style.width='0';});
+  if(bar) bar.style.width=(S.steps.length>1?Math.min(100,(now-stepStart)/(S.secs*10)):100)+'%';
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+const dots=s=>`<span class="dots">${s.fx==='rainbow'?'<i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i>':s.cols.slice(0,FX[s.fx].labels.length).map(c=>`<i style="background:${rgb(c)}"></i>`).join('')}</span>`;
+function renderThemes(){
+  $('themes').innerHTML=Object.keys(THEMES).map(k=>`<button class="chip" type="button" data-t="${k}" aria-pressed="${S.theme===k}">${k}</button>`).join('');
+}
+function renderSteps(){
+  $('steps').innerHTML=S.steps.map((s,i)=>`<button class="chip step" type="button" data-s="${i}" aria-pressed="${i===S.sel}">${dots(s)}${i+1}. ${FX[s.fx].name}<span class="bar"></span></button>`).join('')+(S.steps.length<8?`<button class="chip add" type="button" id="addstep">+ Add effect</button>`:'');
+  $('secs').value=S.secs; $('secsv').textContent=S.secs+' s';
+  $('secs').disabled=S.steps.length<2;
+}
+function renderEdit(){
+  const s=S.steps[S.sel];
+  $('editn').textContent=S.steps.length>1?`${S.sel+1} of ${S.steps.length}`:'';
+  $('fxgrid').innerHTML=Object.entries(FX).map(([k,f])=>`<button class="fx" type="button" data-fx="${k}" aria-pressed="${s.fx===k}"><b>${f.name}</b><span>${f.desc}</span></button>`).join('');
+  const labels=FX[s.fx].labels;
+  $('cols').innerHTML=labels.length?labels.map((l,i)=>`<div class="col"><span>${l}</span><input type="color" id="c${i}" data-c="${i}" value="${hex(s.cols[i])}"><div class="sw">${SWATCH.map(w=>`<button type="button" data-c="${i}" data-w="${w.join(',')}" style="background:${rgb(w)}" aria-label="Set ${l} to ${hex(w)}"></button>`).join('')}</div></div>`).join(''):`<p class="none">Rainbow picks its own colours.</p>`;
+  $('speed').value=s.speed; $('speedv').textContent=s.speed.toFixed(1)+'×';
+  $('remove').hidden=S.steps.length<2;
+}
+function renderSettings(){
+  $('bright').value=S.bright; $('brightv').textContent=S.bright+'%';
+  $('touchon').checked=S.touchOn; $('touchcol').value=hex(S.touchCol); $('touchrow').hidden=!S.touchOn;
+  $('midi').checked=S.midi;
+}
+function changed(full){ S.theme=full==='theme'?S.theme:null; if(full!=='theme') renderThemes(); save(); updateCode(); }
+
+$('themes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.steps=THEMES[b.dataset.t]();S.sel=0;S.theme=b.dataset.t;S.touchCol=b.dataset.t==='SPOKE default'?[255,0,255]:[255,255,255];renderThemes();renderSteps();renderEdit();renderSettings();jump(0);changed('theme');});
+$('steps').addEventListener('click',e=>{
+  if(e.target.closest('#addstep')){const c=S.steps[S.sel];S.steps.push({fx:'twinkle',cols:c.cols.map(x=>[...x]),speed:1});S.sel=S.steps.length-1;}
+  else {const b=e.target.closest('[data-s]');if(!b)return;S.sel=+b.dataset.s;}
+  renderSteps();renderEdit();jump(S.sel);changed();
+});
+$('secs').addEventListener('input',e=>{S.secs=+e.target.value;$('secsv').textContent=S.secs+' s';changed();});
+$('fxgrid').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;S.steps[S.sel].fx=b.dataset.fx;renderSteps();renderEdit();jump(S.sel);changed();});
+$('cols').addEventListener('input',e=>{if(e.target.dataset.c==null)return;S.steps[S.sel].cols[+e.target.dataset.c]=unhex(e.target.value);renderSteps();changed();});
+$('cols').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const i=+b.dataset.c,w=b.dataset.w.split(',').map(Number);S.steps[S.sel].cols[i]=w;$('c'+i).value=hex(w);renderSteps();changed();});
+$('speed').addEventListener('input',e=>{S.steps[S.sel].speed=+e.target.value;$('speedv').textContent=S.steps[S.sel].speed.toFixed(1)+'×';changed();});
+$('remove').addEventListener('click',()=>{if(S.steps.length<2)return;S.steps.splice(S.sel,1);S.sel=Math.max(0,S.sel-1);renderSteps();renderEdit();jump(S.sel);changed();});
+$('bright').addEventListener('input',e=>{S.bright=+e.target.value;$('brightv').textContent=S.bright+'%';changed();});
+$('touchon').addEventListener('change',e=>{S.touchOn=e.target.checked;$('touchrow').hidden=!S.touchOn;changed();});
+$('touchcol').addEventListener('input',e=>{S.touchCol=unhex(e.target.value);changed();});
+$('midi').addEventListener('change',e=>{S.midi=e.target.checked;changed();});
+$('pause').addEventListener('click',e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause';});
+
+/* ---------- CircuitPython generator ---------- */
+const tup=c=>`(${c.join(', ')})`;
+function genPy(){
+  const used=[...new Set(S.steps.map(s=>s.fx))];
+  const L=[];
+  L.push('# SPOKE light show, made with the SPOKE light designer',
+'# Copy this file onto the CIRCUITPY drive as code.py',
+'',
+'import time','import math','import random','import board','import touchio','import neopixel','from rainbowio import colorwheel');
+  if(S.midi) L.push('import usb_midi','import adafruit_midi','from adafruit_midi.note_on import NoteOn','from adafruit_midi.note_off import NoteOff');
+  L.push('','# ---------- Settings ----------',
+`BRIGHTNESS = ${(S.bright/100).toFixed(2)}`,
+`SECONDS_PER_EFFECT = ${S.secs}`,
+`TOUCH_COLOUR = ${S.touchOn?tup(S.touchCol):'None'}  # colour of a pad while touched, or None`,
+'','# The effects to play, in order: (effect, colours, speed)','PLAYLIST = [');
+  S.steps.forEach(s=>{const k=FX[s.fx].labels.length;L.push(`    ("${s.fx}", [${s.cols.slice(0,k).map(tup).join(', ')}], ${s.speed.toFixed(1)}),`);});
+  L.push(']','',
+'midi_notes = [98, 96, 93, 91, 88, 86, 84, 81, 79, 76, 74, 72, 69, 67, 64, 62, 60, 57, 55, 52, 50, 48, 45, 43, 40, 38, 36]',
+'touch_pins = [',
+'    board.GP1, board.GP2, board.GP3, board.GP4, board.GP5, board.GP6, board.GP7, board.GP8,',
+'    board.GP9, board.GP10, board.GP11, board.GP12, board.GP13, board.GP14, board.GP15, board.GP16,',
+'    board.GP17, board.GP18, board.GP19, board.GP20, board.GP21, board.GP22, board.GP23, board.GP24,',
+'    board.GP25, board.GP28, board.VOLTAGE_MONITOR',
+']','',
+'touch_sensors = []','for pin in touch_pins:','    try:','        touch_sensors.append(touchio.TouchIn(pin))','    except ValueError:','        print(f"No pulldown resistor found on pin {pin}, skipping...")','');
+  if(S.midi) L.push('midi = adafruit_midi.MIDI(midi_out=usb_midi.ports[1], out_channel=0)');
+  L.push('num_pixels = len(touch_sensors)',
+'pixels = neopixel.NeoPixel(board.GP0, num_pixels, brightness=BRIGHTNESS, auto_write=False)',
+'touched = [False] * num_pixels','',
+'','# ---------- Colour helpers ----------',
+'def blend(a, b, amount):',
+'    return (int(a[0] + (b[0] - a[0]) * amount), int(a[1] + (b[1] - a[1]) * amount), int(a[2] + (b[2] - a[2]) * amount))','',
+'def scale(c, f):','    return (int(c[0] * f), int(c[1] * f), int(c[2] * f))','',
+'','# ---------- Effects (t = time, dt = time since last frame, c = colours) ----------');
+  const DEF={
+solid:['def solid(t, dt, c):','    pixels.fill(c[0])'],
+rainbow:['def rainbow(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = colorwheel(int(i * 256 // num_pixels + t * 40) % 256)'],
+breathe:['def breathe(t, dt, c):','    level = (math.sin(t * 2) + 1) / 2','    for i in range(num_pixels):','        pixels[i] = blend(c[0], c[1], level if i % 2 == 0 else 1 - level)'],
+stripes:['def stripes(t, dt, c):','    offset = int(t * 8)','    for i in range(num_pixels):','        pixels[i] = c[0] if ((i + offset) // 3) % 2 == 0 else c[1]'],
+twinkle:['sparkle = [0.0] * num_pixels','pick = [1] * num_pixels','','def twinkle(t, dt, c):','    for i in range(num_pixels):','        if sparkle[i] > 0:','            sparkle[i] = max(0.0, sparkle[i] - dt * 2)','        elif random.random() < dt * 0.75:','            sparkle[i] = 1.0','            pick[i] = random.choice((1, 2))','        pixels[i] = blend(c[0], c[pick[i]], sparkle[i])'],
+fairy:['def fairy(t, dt, c):','    for i in range(num_pixels):','        pixels[i] = scale(c[i % 4], 0.6 + 0.4 * (math.sin(t * 3 + i * 1.7) + 1) / 2)'],
+comet:['def comet(t, dt, c):','    head = int(t * 10) % num_pixels','    for i in range(num_pixels):','        d = (head - i) % num_pixels','        pixels[i] = blend(c[0], c[1], 1 - d / 6) if d < 6 else c[0]']
+  };
+  used.forEach(k=>L.push(...DEF[k],''));
+  L.push(`EFFECTS = {${used.map(k=>`"${k}": ${k}`).join(', ')}}`,'',
+'','# ---------- Main loop ----------',
+'step = 0','t = 0.0','last = time.monotonic()','step_start = last','',
+'while True:',
+'    for i, sensor in enumerate(touch_sensors):',
+'        if sensor.value:',
+'            if not touched[i]:',
+'                touched[i] = True');
+  if(S.midi) L.push('                midi.send(NoteOn(midi_notes[i], 120))');
+  L.push('        elif touched[i]:','            touched[i] = False');
+  if(S.midi) L.push('            midi.send(NoteOff(midi_notes[i], 120))');
+  L.push('',
+'    now = time.monotonic()',
+'    if now - last >= 0.02:',
+'        dt = now - last',
+'        last = now',
+'        if len(PLAYLIST) > 1 and now - step_start >= SECONDS_PER_EFFECT:',
+'            step = (step + 1) % len(PLAYLIST)',
+'            step_start = now',
+'            t = 0.0',
+'        name, colours, speed = PLAYLIST[step]',
+'        t += dt * speed',
+'        EFFECTS[name](t, dt * speed, colours)',
+'        if TOUCH_COLOUR:',
+'            for i in range(num_pixels):',
+'                if touched[i]:',
+'                    pixels[i] = TOUCH_COLOUR',
+'        pixels.show()','');
+  return L.join('\n');
+}
+let code='';
+const updateCode=()=>{code=genPy();$('code').textContent=code;};
+
+/* ---------- send straight to the CIRCUITPY drive (File System Access API, Chrome and Edge) ---------- */
+const msg=t=>{$('msg').textContent=t;};
+let dir=null;
+const idb=(mode,fn)=>new Promise((res,rej)=>{try{const r=indexedDB.open('spoke-designer',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>rej(r.error);r.onsuccess=()=>{const tx=r.result.transaction('h',mode);const q=fn(tx.objectStore('h'));tx.oncomplete=()=>res(q.result);tx.onerror=()=>rej(tx.error);};}catch(e){rej(e);}});
+const showDrive=()=>{$('drive').textContent=dir?'Board connected: '+(dir.name||'CIRCUITPY'):'No board connected yet';$('forget').hidden=!dir;};
+const forget=()=>{dir=null;idb('readwrite',s=>s.delete('dir')).catch(()=>{});showDrive();};
+if(!('showDirectoryPicker' in window)){ $('send').hidden=true; $('nofs').hidden=false; }
+else idb('readonly',s=>s.get('dir')).then(h=>{if(h){dir=h;showDrive();}}).catch(()=>{});
+async function pickBoard(){
+  const h=await window.showDirectoryPicker({id:'circuitpy',mode:'readwrite'});
+  try{ await h.getFileHandle('boot_out.txt'); }
+  catch(e){ const err=new Error('That isn’t a SPOKE. Press Send to board again and choose the drive called CIRCUITPY.'); err.name='NotBoard'; throw err; }
+  dir=h; idb('readwrite',s=>s.put(h,'dir')).catch(()=>{}); showDrive();
+}
+async function put(name,text){ const fh=await dir.getFileHandle(name,{create:true}); const w=await fh.createWritable(); await w.write(text); await w.close(); }
+let busy=false;
+$('send').addEventListener('click',async()=>{
+  if(busy)return; busy=true;
+  try{
+    if(dir){ let p=await dir.queryPermission({mode:'readwrite'}); if(p!=='granted') p=await dir.requestPermission({mode:'readwrite'}); if(p!=='granted') dir=null; }
+    if(!dir){ msg('Choose the CIRCUITPY drive, then allow your browser to edit it.'); await pickBoard(); }
+    msg('Sending to your SPOKE…');
+    let old=null; try{ old=await (await (await dir.getFileHandle('code.py')).getFile()).text(); }catch(e){}
+    let backed=false;
+    if(old && !old.startsWith('# SPOKE light show')){ let has=true; try{ await dir.getFileHandle('code_backup.py'); }catch(e){ has=false; } if(!has){ await put('code_backup.py',old); backed=true; } }
+    await put('code.py',code);
+    msg('Sent! Your SPOKE restarts and plays the new light show in a moment.'+(backed?' Your old code is kept on the board as code_backup.py.':''));
+  }catch(e){
+    if(e.name==='AbortError') msg('Cancelled. Nothing was changed on the board.');
+    else if(e.name==='SecurityError') msg('Your browser blocks drives while this page is shown inside Claude. Open the designer as its own web page in Chrome or Edge to send it straight to the board, or press Copy code.');
+    else if(e.name==='NotBoard') msg(e.message);
+    else if(e.name==='NotFoundError'||e.name==='InvalidStateError'){ forget(); msg('Can’t find the board. Check it’s plugged in, then press Send to board again.'); }
+    else if(e.name==='NotAllowedError') msg('Your browser didn’t allow editing the drive. Press Send to board and choose Allow.');
+    else msg('Could not write to the board: '+e.message);
+  }finally{ busy=false; }
+});
+$('forget').addEventListener('click',()=>{forget();msg('');});
+$('copy').addEventListener('click',async()=>{
+  try{ await navigator.clipboard.writeText(code); msg('Copied. Open code.py on CIRCUITPY, select everything, paste and save.'); }
+  catch(e){ const r=document.createRange();r.selectNodeContents($('code'));const s=getSelection();s.removeAllRanges();s.addRange(r);msg('Code selected. Press Ctrl+C (or Cmd+C) to copy it.'); }
+});
+
+if(S.sel>=S.steps.length) S.sel=0;
+renderThemes();renderSteps();renderEdit();renderSettings();updateCode();jump(S.sel);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
