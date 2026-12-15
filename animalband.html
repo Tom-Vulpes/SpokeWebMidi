@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPOKE animal band</title>
+<meta name="claude:search" content="A first music page for the SPOKE touch board, made for very young and disabled learners. Five big animals (cat, duck, elephant, giraffe, alligator) fill the screen and sing the notes C, D, E, G and A when a pad, key or screen is touched. It has free play, a one-touch song and a follow-the-animal song, with calm and slower-touch settings.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#22193d;--pale:#fff;--hot:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--pale);font:500 17px/1.4 Fredoka,"Arial Rounded MT Bold","Trebuchet MS",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px}
+h1{font-size:24px;line-height:1.05;margin:0;font-weight:600}
+#status{margin:0;flex:1 1 200px;font-size:16px}
+.ctl{min-height:44px;border:2px solid #7d70ab;border-radius:22px;background:none;padding:6px 16px}
+.ctl:hover{background:#3a2d62}
+#start{background:var(--hot);border-color:var(--hot);color:var(--ink);font-weight:600;font-size:20px;min-height:52px;border-radius:26px;padding:6px 28px}
+.modes{display:flex;border:2px solid #7d70ab;border-radius:24px;padding:2px;background:none;margin:0}
+.modes button{border:0;background:none;border-radius:20px;min-height:44px;padding:4px 14px}
+.modes button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.kid header,.kid #panel{display:none}
+#back{position:fixed;top:10px;right:10px;z-index:5;background:var(--ink);display:none}
+.kid #back{display:block}
+@media(max-width:620px){header{gap:8px;padding:10px 12px}h1{font-size:20px}.ctl,.modes button{padding-inline:11px;font-size:15px}#status{flex-basis:100%;order:5;font-size:15px}}
+</style>
+<header>
+  <h1>SPOKE animal band</h1>
+  <button id="start">Start</button>
+  <p id="status" role="status">Plug in SPOKE, press Start, touch a pad.</p>
+  <div class="modes" role="group" aria-label="Way to play">
+    <button data-mode="free" aria-pressed="true">Free play</button>
+    <button data-mode="one" aria-pressed="false">One touch</button>
+    <button data-mode="follow" aria-pressed="false">Follow</button>
+  </div>
+  <button class="ctl" id="more" aria-expanded="false" aria-controls="panel">Settings</button>
+  <button class="ctl" id="full">Big screen</button>
+</header>
+
+<style>
+#panel{display:flex;flex-wrap:wrap;gap:14px 24px;padding:4px 16px 16px;max-height:50vh;overflow:auto}
+#panel label{display:grid;gap:4px;font-size:15px}
+#panel select{min-height:44px;border-radius:12px;border:2px solid #7d70ab;background:var(--ink);padding:0 10px;font-size:16px}
+#panel input[type=range]{width:170px;height:44px;accent-color:var(--hot)}
+#panel .tick{display:flex;align-items:center;gap:10px;min-height:44px;align-self:end}
+#panel .tick input{width:26px;height:26px;accent-color:var(--hot)}
+#panel p{margin:0;flex:1 1 100%;font-size:15px;max-width:75ch}
+</style>
+<section id="panel" aria-label="Settings" hidden>
+  <label>Sound<select id="sound"><option value="bell">Bells</option><option value="hum">Humming</option><option value="pluck">Plucked strings</option></select></label>
+  <label>Song<select id="song"></select></label>
+  <label>Ignore quick repeat touches<select id="gap"><option value="0">Off</option><option value="400">Short pause</option><option value="900">Long pause</option></select></label>
+  <label>Volume<input type="range" id="vol" min="0" max="100" value="60"></label>
+  <label class="tick"><input type="checkbox" id="calm">Calm: softer, slower, no bubbles</label>
+  <p>Free play: every pad sings. One touch: any pad, anywhere, plays the next note of the song, so one movement is enough. Follow: touch the bright animal to play the tune.</p>
+  <p>No board? Tap the animals, or use keys 1 to 5. The arrow keys and space bar work too, so a Makey Makey can play this page.</p>
+</section>
+
+<style>
+#trail{display:flex;justify-content:center;gap:4px;padding:8px 12px;background:var(--ink)}
+#trail i{flex:0 1 26px;aspect-ratio:1;border-radius:50%;opacity:.35;background:var(--c)}
+#trail i.done{opacity:1}
+#trail i.next{opacity:1;box-shadow:inset 0 0 0 3px #fff}
+#stage{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad{position:relative;overflow:hidden;border:0;padding:0;background:var(--c);color:var(--ink);border-radius:0}
+.pad:focus-visible{outline-offset:-8px;outline-color:#fff}
+.pad b{position:absolute;top:3%;left:0;right:0;font-size:clamp(34px,7vw,92px);line-height:1;font-weight:600;pointer-events:none}
+.pad span{display:block;font-size:clamp(14px,2vw,26px);font-weight:500}
+.pad svg{position:absolute;left:50%;bottom:-2px;width:min(112%,62vh);translate:-50% 0;transform:translateY(34%) scale(.88);transform-origin:50% 100%;transition:transform .22s cubic-bezier(.3,1.6,.5,1);pointer-events:none;overflow:visible}
+.pad.on svg{transform:translateY(0) scale(var(--s,1))}
+.pad .open,.pad.on .shut{visibility:hidden}.pad.on .open{visibility:visible}
+.pad.on{box-shadow:inset 0 0 0 10px #fff}
+.follow .pad:not(.next):not(.on){filter:brightness(.5)}
+.follow .pad.next{box-shadow:inset 0 0 0 12px #fff}
+.calm .pad svg{transition:transform .8s ease}
+.bub{position:absolute;bottom:45%;width:var(--d);height:var(--d);border-radius:50%;background:#fff;pointer-events:none;animation:up 1.1s ease-out forwards}
+@keyframes up{to{transform:translate(var(--x),-46vh) scale(.3);opacity:0}}
+.party .pad svg{animation:bop .45s ease-in-out 4 alternate}
+.calm.party .pad svg{animation:none}
+@keyframes bop{to{transform:translateY(4%) rotate(5deg)}}
+@media(orientation:portrait){
+ #stage{grid-template-columns:none;grid-template-rows:repeat(5,minmax(0,1fr))}
+ .pad b{top:50%;translate:0 -50%;left:6%;right:auto;text-align:left;font-size:clamp(38px,9vw,90px)}
+ .pad span{font-size:clamp(16px,4vw,30px)}
+ .pad svg{left:66%;width:min(52%,19vh)}
+ .bub{bottom:20%}
+}
+</style>
+<div id="trail" aria-hidden="true" hidden></div>
+<main id="stage" aria-label="Animals"></main>
+<button class="ctl" id="back">Controls</button>
+
+<script>
+{
+const $=id=>document.getElementById(id), root=document.body;
+const eye=(x,y,r=9)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x+1}" cy="${y+1}" r="${r*.6}" fill="#22193d"/>`;
+const A=[
+ {n:'Cat',l:'C',m:60,c:'#f2664f',art:`<path d="M40 230V190Q100 140 160 190V230Z" fill="#33274f"/><path d="M42 100 38 26 82 58ZM158 100 162 26 118 58Z" fill="#33274f"/><path d="M50 72 48 44 68 60ZM150 72 152 44 132 60Z" fill="#f9a9b8"/><ellipse cx="100" cy="112" rx="68" ry="62" fill="#33274f"/>${eye(74,98,13)}${eye(126,98,13)}<path d="M92 120h16l-8 9Z" fill="#f9a9b8"/><path d="M20 118 52 124M20 138 52 134M180 118 148 124M180 138 148 134" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path class="shut" d="M82 136Q91 144 100 133Q109 144 118 136" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><ellipse class="open" cx="100" cy="148" rx="16" ry="17" fill="#f9a9b8"/>`},
+ {n:'Duck',l:'D',m:62,c:'#45aee6',art:`<path d="M30 230Q30 166 100 160Q170 166 170 230Z" fill="#ffd23f"/><path d="M92 46Q84 20 104 14Q100 28 114 24Q108 34 108 46Z" fill="#ffd23f"/><circle cx="100" cy="100" r="58" fill="#ffd23f"/>${eye(76,86,12)}${eye(124,86,12)}<path class="shut" d="M56 122Q100 98 144 122Q100 146 56 122Z" fill="#f07a1a"/><g class="open"><path d="M60 118Q100 184 140 118Z" fill="#b8401a"/><path d="M54 118Q100 88 146 118Q100 132 54 118Z" fill="#f07a1a"/></g>`},
+ {n:'Elephant',l:'E',m:64,c:'#ffc93c',art:`<path d="M34 230Q34 160 100 156Q166 160 166 230Z" fill="#7286b8"/><ellipse cx="34" cy="96" rx="36" ry="48" fill="#7286b8"/><ellipse cx="166" cy="96" rx="36" ry="48" fill="#7286b8"/><ellipse cx="36" cy="98" rx="21" ry="32" fill="#f3a7c0"/><ellipse cx="164" cy="98" rx="21" ry="32" fill="#f3a7c0"/><ellipse cx="100" cy="92" rx="52" ry="56" fill="#8497c8"/>${eye(78,82,11)}${eye(122,82,11)}<path class="shut" d="M100 108V186Q100 202 118 200" fill="none" stroke="#8497c8" stroke-width="30" stroke-linecap="round"/><path class="shut" d="M88 138h24M88 156h24M88 174h24" stroke="#6377a8" stroke-width="4" stroke-linecap="round"/><g class="open"><ellipse cx="88" cy="142" rx="18" ry="14" fill="#8a2f52"/><path d="M100 110Q104 160 142 148Q166 138 160 100" fill="none" stroke="#8497c8" stroke-width="28" stroke-linecap="round"/></g>`},
+ {n:'Giraffe',l:'G',m:67,c:'#35b58a',art:`<path d="M66 230 74 130H126L134 230Z" fill="#ffd773"/><path d="M78 168h20v20H76ZM106 186h22v22H108ZM78 206h18v18H76Z" fill="#b4662a"/><path d="M82 46V20M118 46V20" stroke="#ffd773" stroke-width="9"/><circle cx="82" cy="18" r="9" fill="#b4662a"/><circle cx="118" cy="18" r="9" fill="#b4662a"/><path d="M60 70Q26 50 22 74Q38 92 62 84ZM140 70Q174 50 178 74Q162 92 138 84Z" fill="#ffd773"/><path d="M56 78Q58 38 100 38Q142 38 144 78L132 138Q100 162 68 138Z" fill="#ffd773"/><path d="M88 42h24l-6 16H94Z" fill="#b4662a"/>${eye(76,80,12)}${eye(124,80,12)}<ellipse cx="100" cy="130" rx="40" ry="28" fill="#fff0c4"/><circle cx="86" cy="120" r="4" fill="#b4662a"/><circle cx="114" cy="120" r="4" fill="#b4662a"/><path class="shut" d="M82 138Q100 150 118 138" fill="none" stroke="#b4662a" stroke-width="4" stroke-linecap="round"/><ellipse class="open" cx="100" cy="142" rx="17" ry="13" fill="#9c3b46"/>`},
+ {n:'Alligator',l:'A',m:69,c:'#f58fb6',art:`<path d="M30 230Q32 164 100 160Q168 164 170 230Z" fill="#2c8a4b"/><ellipse cx="100" cy="212" rx="38" ry="40" fill="#bfe39a"/><circle cx="66" cy="54" r="24" fill="#3aa65c"/><circle cx="134" cy="54" r="24" fill="#3aa65c"/><path d="M40 78Q44 48 100 50Q156 48 160 78L170 120Q100 100 30 120Z" fill="#3aa65c"/>${eye(66,52,14)}${eye(134,52,14)}<g class="open"><path d="M28 112H172L160 176Q100 200 40 176Z" fill="#9c2f45"/><path d="M40 168Q100 190 160 168L154 188Q100 206 46 188Z" fill="#3aa65c"/><path d="M48 172l8-16 8 18ZM84 178l8-16 8 16ZM112 178l8-16 8 14ZM140 172l6-16 8 12Z" fill="#fff"/></g><g class="shut"><path d="M30 130Q100 186 170 130L160 150Q100 186 40 150Z" fill="#2c8a4b"/></g><path d="M26 112Q30 88 100 90Q170 88 174 112Q174 138 100 140Q26 138 26 112Z" fill="#3aa65c"/><circle cx="84" cy="102" r="5" fill="#22193d"/><circle cx="116" cy="102" r="5" fill="#22193d"/><path d="M42 134l8 16 8-13ZM74 138l8 16 8-15ZM110 139l8 15 8-16ZM142 137l8 13 8-16Z" fill="#fff"/>`}
+];
+// every semitone belongs to its nearest animal, so a re-coded board still works
+const BY=[0,0,1,2,2,2,3,3,4,4,4,0];
+const SONGS=[
+ {n:'Mary had a little lamb',t:[64,62,60,62,64,64,64,62,62,62,64,67,67,64,62,60,62,64,64,64,64,62,62,64,62,60]},
+ {n:'Old MacDonald',t:[60,60,60,55,57,57,55,64,64,62,62,60]}
+];
+const S={mode:'free',sound:'bell',song:0,gap:0,vol:60,calm:false};
+try{const o=JSON.parse(localStorage.getItem('spoke-band')||'{}');for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+if(!SONGS[S.song])S.song=0;
+const save=()=>{try{localStorage.setItem('spoke-band',JSON.stringify(S))}catch{}};
+
+$('stage').innerHTML=A.map((a,i)=>`<button class="pad" data-i="${i}" style="--c:${a.c}" aria-label="${a.n}, note ${a.l}"><b>${a.l}<span>${a.n}</span></b><svg viewBox="0 0 200 228" aria-hidden="true">${a.art}</svg></button>`).join('');
+const pads=[...document.querySelectorAll('.pad')];
+$('song').innerHTML=SONGS.map((s,i)=>`<option value="${i}">${s.n}</option>`).join('');
+
+// ---- sound ----
+let ac,master;
+function audio(){
+  if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    ac=new C();master=ac.createGain();const k=ac.createDynamicsCompressor();master.connect(k).connect(ac.destination);volume()}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+const volume=()=>{if(ac)master.gain.setTargetAtTime((S.vol/100)**2*(S.calm?.6:1),ac.currentTime,.03)};
+const TONE={bell:{p:[[1,.5,2.2],[2,.22,1.2],[3,.12,.7],[5.4,.04,.3]],type:'sine',a:.006},
+ hum:{p:[[1,.3,7],[2,.14,7],[3,.05,7]],type:'triangle',a:.09},
+ pluck:{p:[[1,.34,1],[2,.16,.6],[4,.06,.3]],type:'triangle',a:.004}};
+function voice(m){
+  if(!ac)return{stop(){}};
+  const T=TONE[S.sound]||TONE.bell,t=ac.currentTime,out=ac.createGain(),f=440*2**((m-69)/12),att=S.calm?Math.max(T.a,.08):T.a;
+  out.connect(master);let end=0;const os=[];
+  for(const [r,g,d] of T.p){const o=ac.createOscillator(),e=ac.createGain();o.type=T.type;o.frequency.value=f*r;
+    e.gain.setValueAtTime(.0001,t);e.gain.linearRampToValueAtTime(g,t+att);e.gain.exponentialRampToValueAtTime(.0001,t+att+d);
+    o.connect(e).connect(out);o.start(t);o.stop(t+att+d+.05);os.push(o);end=Math.max(end,att+d)}
+  os[0].onended=()=>out.disconnect();
+  return{stop(){if(S.sound==='hum')out.gain.setTargetAtTime(0,ac.currentTime,.12)}};
+}
+
+// ---- playing: every input (pad, key, finger) calls down(id,note) and up(id) ----
+const held=new Map(), last=Array(5).fill(-1e9);let lastAny=-1e9,step=0,partyT;
+const motion=matchMedia('(prefers-reduced-motion:reduce)');
+function down(id,m){
+  if(held.has(id))return;
+  const now=performance.now(),i0=BY[m%12],tune=SONGS[S.song].t;
+  // in One touch a whole hand landing at once counts as a single touch
+  if(S.mode==='one'?now-lastAny<Math.max(S.gap,150):now-last[i0]<S.gap)return;
+  lastAny=now;last[i0]=now;
+  if(S.mode==='one'){m=tune[step];advance()}
+  else if(S.mode==='follow'&&i0===BY[tune[step]%12]){m=tune[step];advance()}
+  const i=BY[m%12];
+  held.set(id,{i,v:voice(m),t:now});
+  const p=pads[i];p.style.setProperty('--s',Math.min(1.1,Math.max(.72,1.1-(m-36)*.006)));
+  p.classList.add('on');
+  if(!S.calm&&!motion.matches)bubbles(p);
+}
+function up(id){
+  const h=held.get(id);if(!h)return;held.delete(id);h.v.stop();
+  // keep a quick tap on screen long enough to be seen
+  const wait=Math.max(0,(S.calm?1200:450)-(performance.now()-h.t));
+  setTimeout(()=>{if(![...held.values()].some(x=>x.i===h.i))pads[h.i].classList.remove('on')},wait);
+}
+const allUp=pre=>{for(const id of [...held.keys()])if(!pre||id.startsWith(pre))up(id)};
+function bubbles(p){
+  if(p.querySelectorAll('.bub').length>18)return;
+  for(let k=0;k<6;k++){const b=document.createElement('i');b.className='bub';
+    b.style.cssText=`left:${25+Math.random()*50}%;--d:${12+Math.random()*26}px;--x:${Math.random()*120-60}px`;
+    b.onanimationend=()=>b.remove();p.append(b)}
+}
+function advance(){
+  step++;
+  if(step>=SONGS[S.song].t.length){step=0;root.classList.add('party');clearTimeout(partyT);partyT=setTimeout(()=>root.classList.remove('party'),2000)}
+  trail();
+}
+function trail(){
+  const on=S.mode!=='free',t=SONGS[S.song].t;$('trail').hidden=!on;
+  if(on)$('trail').innerHTML=t.map((m,k)=>`<i style="--c:${A[BY[m%12]].c}" class="${k<step?'done':k===step?'next':''}"></i>`).join('');
+  pads.forEach((p,i)=>p.classList.toggle('next',S.mode==='follow'&&BY[t[step]%12]===i));
+}
+function show(){
+  root.classList.toggle('follow',S.mode==='follow');root.classList.toggle('calm',S.calm);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  for(const k of ['sound','song','gap','vol'])$(k).value=S[k];
+  $('calm').checked=S.calm;volume();trail();
+}
+
+// ---- SPOKE over USB-MIDI ----
+let midi;
+const say=t=>$('status').textContent=t;
+function wire(){
+  const ins=[...midi.inputs.values()].filter(p=>p.state==='connected');
+  for(const p of ins)p.onmidimessage=e=>{
+    const [s,n,v]=e.data,cmd=s&0xf0,id='m'+p.id+'/'+(s&15)+'/'+n;
+    if(cmd===0x90&&v>0)down(id,n);else if(cmd===0x80||cmd===0x90)up(id)};
+  if(!ins.length)allUp('m');
+  say(ins.length?'Ready. Touch a pad, or anything clipped to one.':'No board yet. Plug SPOKE in and it will join by itself.');
+}
+async function connect(){
+  audio();
+  const framed=window.top!==window.self;
+  const blocked=framed?'This preview can only be played by tapping. Open the page file in Chrome or Edge to use SPOKE.':null;
+  if(midi){wire();return}
+  if(!navigator.requestMIDIAccess){say(blocked||'This browser cannot hear SPOKE. Use Chrome or Edge on a laptop or Chromebook.');return}
+  say('If the browser asks about MIDI devices, choose Allow.');
+  try{midi=await navigator.requestMIDIAccess();midi.onstatechange=e=>{
+      if(e.port.type!=='input')return;
+      if(e.port.state==='disconnected')allUp('m'+e.port.id+'/');wire()};
+    wire();$('start').hidden=true}
+  catch{say(blocked||'The browser blocked the board. Allow MIDI devices in the site settings, then press Start again.')}
+}
+$('start').onclick=connect;
+
+// ---- fingers, switches and keys ----
+$('stage').addEventListener('pointerdown',e=>{const p=e.target.closest('.pad');if(!p||e.button)return;e.preventDefault();audio();down('p'+e.pointerId,A[p.dataset.i].m)});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>up('p'+e.pointerId));
+$('stage').addEventListener('contextmenu',e=>e.preventDefault());
+$('stage').addEventListener('click',e=>{const p=e.target.closest('.pad');if(p&&e.detail===0&&!held.size){audio();down('a',A[p.dataset.i].m);setTimeout(()=>up('a'),300)}});
+const KEYS={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Digit5:4,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,Numpad5:4,ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:3,Space:4};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const pad=e.target.closest?.('.pad'),ui=!pad&&e.target.closest?.('button,select,input');
+  if(ui)return;
+  let i=KEYS[e.code];
+  if(pad&&(e.code==='Space'||e.code==='Enter'))i=+pad.dataset.i;
+  if(i===undefined)return;
+  e.preventDefault();if(e.repeat)return;audio();down('k'+e.code,A[i].m)});
+addEventListener('keyup',e=>{if(held.has('k'+e.code)){e.preventDefault();up('k'+e.code)}});
+addEventListener('blur',()=>{allUp('k');allUp('p')});
+
+// ---- controls ----
+// a mouse click should not leave a control focused, or the space bar would press it again
+document.addEventListener('click',e=>{const b=e.target.closest('header button,#back');if(b&&e.detail>0)b.blur()});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;step=0;audio();show();save()}));
+$('more').onclick=()=>{const o=$('panel').hidden;$('panel').hidden=!o;$('more').setAttribute('aria-expanded',o)};
+$('sound').onchange=e=>{S.sound=e.target.value;save()};
+$('song').onchange=e=>{S.song=+e.target.value;step=0;trail();save()};
+$('gap').onchange=e=>{S.gap=+e.target.value;save()};
+$('vol').oninput=e=>{S.vol=+e.target.value;volume();save()};
+$('calm').onchange=e=>{S.calm=e.target.checked;show();save()};
+$('full').onclick=()=>{audio();root.classList.add('kid');document.documentElement.requestFullscreen?.().catch(()=>{})};
+$('back').onclick=()=>{root.classList.remove('kid');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)root.classList.remove('kid')});
+show();
+}
+</script>
+</body>
+</html>
