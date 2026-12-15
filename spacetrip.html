@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPOKE space trip</title>
+<meta name="claude:search" content="A space-themed music page for the SPOKE touch board, made for very young and disabled learners. Every touch plays a note and does one clear thing: lights one of 27 stars in a ring around the Moon, moves a rocket along a map from Earth to Saturn, or counts down to blast off. Sleepy planets wake up with smiling faces. It has calm and slower-touch settings.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--sky:#1d2a8c;--deep:#141d66;--pale:#fff;--hot:#7df0c8;--line:#7f8fe8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--pale);font:500 17px/1.4 "Baloo 2","Arial Rounded MT Bold","Trebuchet MS",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px}
+h1{font-size:26px;line-height:1.05;margin:0;font-weight:700}
+#status{margin:0;flex:1 1 190px;font-size:16px;line-height:1.25}
+.ctl{min-height:44px;border:2px solid var(--line);border-radius:14px;background:none;padding:4px 14px}
+.ctl:hover{background:#2c3aa8}
+#start{background:var(--hot);border:0;color:var(--deep);font-weight:700;font-size:20px;min-height:50px;border-radius:14px;padding:4px 26px}
+.modes{display:flex;border:2px solid var(--line);border-radius:14px;padding:2px}
+.modes button{border:0;background:none;border-radius:10px;min-height:44px;padding:4px 13px}
+.modes button[aria-pressed=true]{background:#fff;color:var(--deep)}
+.kid header,.kid #panel{display:none}
+#back{position:fixed;top:10px;right:10px;z-index:5;background:var(--deep);display:none}
+.kid #back{display:block}
+@media(max-width:620px){header{gap:8px;padding:8px 12px}h1{font-size:22px}.ctl,.modes button{padding-inline:10px;font-size:15px}#status{flex-basis:100%;order:5;font-size:15px}}
+</style>
+<header>
+  <h1>SPOKE space trip</h1>
+  <button id="start">Start</button>
+  <p id="status" role="status">Plug in SPOKE, press Start, touch a pad.</p>
+  <div class="modes" role="group" aria-label="Way to play">
+    <button data-mode="stars" aria-pressed="true">Stars</button>
+    <button data-mode="trip" aria-pressed="false">Planets</button>
+    <button data-mode="count" aria-pressed="false">Blast off</button>
+  </div>
+  <button class="ctl" id="more" aria-expanded="false" aria-controls="panel">Settings</button>
+  <button class="ctl" id="full">Big screen</button>
+</header>
+
+<style>
+#panel{display:flex;flex-wrap:wrap;gap:12px 22px;padding:4px 16px 14px;max-height:50vh;overflow:auto}
+#panel label{display:grid;gap:4px;font-size:15px}
+#panel select{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--deep);padding:0 10px;font-size:16px}
+#panel input[type=range]{width:160px;height:44px;accent-color:var(--hot)}
+#panel .tick{display:flex;align-items:center;gap:10px;min-height:44px;align-self:end}
+#panel .tick input{width:26px;height:26px;flex:none;accent-color:var(--hot)}
+#panel p{margin:0;flex:1 1 320px;font-size:15px;max-width:75ch}
+</style>
+<section id="panel" aria-label="Settings" hidden>
+  <label>Sound<select id="sound"><option value="twinkle">Twinkle</option><option value="dream">Dreamy</option><option value="bloop">Bloops</option></select></label>
+  <label>Touches between planets<select id="hops"><option>1</option><option>2</option><option>4</option><option>6</option></select></label>
+  <label>Count down from<select id="from"><option>3</option><option>5</option><option>10</option></select></label>
+  <label>Ignore quick repeat touches<select id="gap"><option value="0">Off</option><option value="400">Short pause</option><option value="900">Long pause</option></select></label>
+  <label>Volume<input type="range" id="vol" min="0" max="100" value="60"></label>
+  <label class="tick"><input type="checkbox" id="calm">Calm: softer and slower</label>
+  <label class="tick"><input type="checkbox" id="speak">Say planets and numbers aloud</label>
+  <p>Stars: each pad has its own star. Light all 27. Planets: every touch moves the rocket one hop and wakes each planet it reaches. Blast off: every touch counts down one number. In Planets and Blast off any pad works, so one movement is enough.</p>
+  <p>No board? Tap the picture, or use keys 1 to 5. The arrow keys and space bar work too, so a Makey Makey can play this page. Planet sizes and distances are not to scale.</p>
+</section>
+
+<style>
+#stage{flex:1;min-height:0;width:100%;display:block;border:0;padding:0;background:var(--sky);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage:focus-visible{outline-offset:-8px}
+#stage svg{display:block;width:100%;height:100%;pointer-events:none}
+#stage text{font-family:inherit;font-weight:700;fill:#fff;text-anchor:middle}
+.ship{transition:transform .55s cubic-bezier(.4,0,.3,1)}
+.flame{visibility:hidden}.fly .flame{visibility:visible;animation:flick .16s linear infinite alternate}
+@keyframes flick{to{transform:scaleY(1.25)}}
+.planet{transform-box:fill-box;transform-origin:50% 50%;transition:transform .5s cubic-bezier(.3,1.7,.5,1)}
+.planet .wake{visibility:hidden}.planet.up .wake{visibility:visible}.planet.up .doze{visibility:hidden}
+.planet.here{transform:scale(1.16)}
+.hop{fill:#8391ea;transition:fill .3s}
+.star{transform-box:fill-box;transform-origin:50% 50%;fill:#4455c8;stroke:#8f9df2;stroke-width:3;transition:transform .3s cubic-bezier(.3,1.7,.5,1),fill .2s}
+.star.lit{fill:var(--c);stroke:#fff}
+.star.held{transform:scale(1.7) rotate(36deg)}
+.launch .ship{transition:transform 2.6s cubic-bezier(.6,0,.9,.6)}
+.calm .ship{transition-duration:1.3s}.calm.launch .ship{transition-duration:4.4s}
+.calm .planet,.calm .star{transition-duration:1s;transition-timing-function:ease}
+.calm .fly .flame{animation:none}
+.party .star{animation:spin 1s ease-in-out 2}
+.calm.party .star{animation:none}
+@keyframes spin{50%{transform:scale(1.5) rotate(72deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<button id="stage" aria-label="Space. Touch to play"></button>
+<button class="ctl" id="back">Controls</button>
+
+<script>
+{
+const $=id=>document.getElementById(id),root=document.body,stage=$('stage');
+// SPOKE's default notes, in pad order
+const PADS=[98,96,93,91,88,86,84,81,79,76,74,72,69,67,64,62,60,57,55,52,50,48,45,43,40,38,36];
+const BY=[0,0,1,2,2,2,3,3,4,4,4,0],HUE=['#ff7a66','#ffd84a','#7df0c8','#ff9fd0','#8fdcff'],hue=m=>HUE[BY[m%12]];
+const TAPS=[60,62,64,67,69];
+const S={mode:'stars',sound:'twinkle',hops:4,from:5,gap:0,vol:60,calm:false,speak:false};
+try{const o=JSON.parse(localStorage.getItem('spoke-space')||'{}');for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+S.mode='stars'; // always open on Stars, whatever was played last
+const save=()=>{try{localStorage.setItem('spoke-space',JSON.stringify(S))}catch{}};
+
+// ---- drawing ----
+const face=(k,y=0)=>`<g transform="translate(0 ${y}) scale(${k})"><g class="doze" fill="none" stroke="#141d66" stroke-width="7" stroke-linecap="round"><path d="M-42-6Q-30 8-18-6M18-6Q30 8 42-6M-9 24Q0 29 9 24"/></g><g class="wake"><circle cx="-30" cy="-8" r="17" fill="#fff"/><circle cx="30" cy="-8" r="17" fill="#fff"/><circle cx="-28" cy="-6" r="9" fill="#141d66"/><circle cx="32" cy="-6" r="9" fill="#141d66"/><path d="M-26 20H26Q22 48 0 48Q-22 48-26 20Z" fill="#141d66"/><path d="M-13 41Q0 30 13 41Q8 48 0 48Q-8 48-13 41Z" fill="#ff7a66"/></g></g>`;
+const ball=(id,base,inner,dark)=>`<clipPath id="${id}"><circle r="100"/></clipPath><circle r="100" fill="${base}"/><g clip-path="url(#${id})">${inner}<path d="M60-110Q120 20-40 110H130V-110Z" fill="${dark}" opacity=".28"/></g>`;
+const PLANETS=[
+ {n:'Earth',r:112,art:ball('pe','#3f9bf0','<path d="M-100-50Q-60-100-10-84Q10-60-24-46Q-30-20-62-22Q-90-10-110-20ZM24 34Q70 10 96 40Q90 90 40 92Q10 70 24 34ZM-80 50Q-50 40-40 66Q-50 90-80 84ZM40-80Q80-70 90-40Q60-36 44-54Z" fill="#59c96b"/>','#141d66')+face(.95,2)},
+ {n:'Moon',r:72,art:ball('pm','#f1ecdc','<g fill="#d3cbb6"><circle cx="-58" cy="-46" r="20"/><circle cx="56" cy="-58" r="14"/><circle cx="-50" cy="60" r="15"/><circle cx="62" cy="48" r="22"/><circle cx="4" cy="-78" r="9"/></g>','#5a5f8c')+face(1.1,4)},
+ {n:'Mars',r:86,art:ball('pr','#f0633f','<path d="M-100-34Q-30-62 30-40T110-50V-20Q40-8-10-20T-100-8ZM-100 60Q-20 40 110 66V88Q0 70-100 84Z" fill="#c9452a"/><ellipse cy="-98" rx="40" ry="16" fill="#fff0e6"/>','#5a1530')+face(1.05,6)},
+ {n:'Jupiter',r:138,art:ball('pj','#f6cf9b','<path d="M-110-72H110V-48H-110ZM-110 46H110V74H-110Z" fill="#d98a55"/><path d="M-110-30H110V-18H-110ZM-110 86H110V94H-110Z" fill="#fff0d6"/><ellipse cx="58" cy="58" rx="26" ry="14" fill="#d1492f"/>','#6b2f3a')+face(.85,4)},
+ {n:'Saturn',r:98,art:`<g transform="rotate(-14)"><path d="M-172 0A172 46 0 0 1 172 0" fill="none" stroke="#ff9fd0" stroke-width="22"/></g>`+ball('ps','#ffdd7a','<path d="M-110-56H110V-40H-110ZM-110 60H110V74H-110Z" fill="#eeb449"/>','#6b3a2f')+face(.95,-8)+`<g transform="rotate(-14)"><path d="M-172 0A172 46 0 0 0-104 36.600M172 0A172 46 0 0 1 104 36.600" fill="none" stroke="#ff9fd0" stroke-width="22"/><path d="M-104 36.600A172 46 0 0 0 104 36.600" fill="none" stroke="#ffc2e0" stroke-width="22"/></g>`}
+];
+const SHIP=`<g class="flame"><path d="M-17 50Q-24 88 0 112Q24 88 17 50Z" fill="#ffd84a"/><path d="M-9 50Q-12 74 0 90Q12 74 9 50Z" fill="#ff7a66"/></g><path d="M-26 14Q-54 30-50 60L-20 46ZM26 14Q54 30 50 60L20 46Z" fill="#e0503f"/><path d="M0-72Q34-36 30 12Q28 38 18 52H-18Q-28 38-30 12Q-34-36 0-72Z" fill="#fff"/><path d="M0-72Q34-36 30 12Q28 38 18 52H6Q20 0 0-72Z" fill="#cdd5ff"/><path d="M0-72Q18-54 25-32H-25Q-18-54 0-72Z" fill="#ff7a66"/><circle cy="-4" r="19" fill="#141d66"/><circle cy="-2" r="14" fill="#7df0c8"/><circle cx="-5" cy="-5" r="2.600" fill="#141d66"/><circle cx="5" cy="-5" r="2.600" fill="#141d66"/><path d="M-5 2Q0 7 5 2" fill="none" stroke="#141d66" stroke-width="2.400" stroke-linecap="round"/>`;
+const starPath=r=>{let d='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r*.52:r;d+=(i?'L':'M')+(Math.cos(a)*q).toFixed(1)+' '+(Math.sin(a)*q).toFixed(1)}return d+'Z'};
+
+let W=1600,H=900,wide=true,stops=[],path=[],ring=[];
+let pos=0,count=S.from,flying=false,lit=new Set(),hopHue=[],trail=[],timers=[];
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+const at=()=>path[pos];
+const put=(x,y,a,k)=>`translate(${x}px,${y}px) rotate(${a}deg) scale(${k})`;
+
+function sky(){
+  let s=`<circle cx="${W*.5}" cy="${H*.55}" r="${Math.max(W,H)*.52}" fill="#2434a0"/><circle cx="${W*.5}" cy="${H*.55}" r="${Math.max(W,H)*.34}" fill="#2c3eb4"/>`,q=7;
+  const rnd=()=>(q=q*16807%2147483647)/2147483647;
+  for(let i=0;i<70;i++)s+=`<circle cx="${(rnd()*W).toFixed(0)}" cy="${(rnd()*H).toFixed(0)}" r="${(1.5+rnd()*3).toFixed(1)}" fill="#c9d2ff" opacity="${(.35+rnd()*.5).toFixed(2)}"/>`;
+  return s;
+}
+function draw(){
+  const b=stage.getBoundingClientRect();if(b.width<10||b.height<10)return;
+  wide=b.width>=b.height;if(wide){H=900;W=900*b.width/b.height}else{W=900;H=900*b.height/b.width}
+  let g=sky();
+  if(S.mode==='trip'){
+    const k=Math.min(1,wide?W/1500:H/1500),P=wide?[[.1,.72],[.29,.34],[.48,.74],[.68,.38],[.88,.7]]:[[.24,.85],[.74,.7],[.26,.53],[.68,.37],[.36,.17]];
+    stops=PLANETS.map((p,i)=>{const r=p.r*k,x=P[i][0]*W,y=P[i][1]*H;return{...p,r,x,y,ly:y-r-34*k}});
+    path=[];stops.forEach((s,i)=>{if(i){const a=stops[i-1];for(let j=1;j<S.hops;j++){const t=j/S.hops,bow=Math.sin(t*Math.PI)*-80*k;path.push({x:a.x+(s.x-a.x)*t,y:a.ly+(s.ly-a.ly)*t+bow})}}path.push({x:s.x,y:s.ly,stop:i})});
+    pos=Math.min(pos,path.length-1);
+    let road='M'+path.map(p=>p.x.toFixed(0)+' '+p.y.toFixed(0)).join('L');
+    g+=`<path d="${road}" fill="none" stroke="#6474dc" stroke-width="8" stroke-dasharray="2 22" stroke-linecap="round"/>`;
+    g+=stops.map((s,i)=>{const reached=path.findIndex(p=>p.stop===i)<=pos;return`<g transform="translate(${s.x} ${s.y})"><g class="planet${reached?' up':''}${at().stop===i?' here':''}" data-p="${i}"><g transform="scale(${s.r/100})">${s.art}</g></g><text y="${s.r*1.16+48}" font-size="${Math.max(44,54*k)}">${s.n}</text></g>`}).join('');
+    g+=path.map((p,i)=>p.stop===undefined?`<circle class="hop" data-h="${i}" cx="${p.x}" cy="${p.y}" r="${15*k+3}"${hopHue[i]?` style="fill:${hopHue[i]}"`:''}/>`:'').join('');
+    g+=`<g class="ship" style="transform:${put(at().x,at().y,0,k*1.05)}">${SHIP}</g>`;
+  }else if(S.mode==='count'){
+    const gx=wide?W*.7:W*.5,gy=H*.84,k=wide?3.9:Math.min(3.6,H*.5/150);
+    g+=`<circle cx="${W*(wide?.1:.14)}" cy="${H*(wide?.13:.08)}" r="54" fill="#f1ecdc"/><circle cx="${W*(wide?.1:.14)+24}" cy="${H*(wide?.13:.08)-14}" r="46" fill="#2434a0"/>`;
+    g+=`<path d="M0 ${H*.86}Q${W*.25} ${H*.78} ${W*.5} ${H*.86}T${W} ${H*.83}V${H}H0Z" fill="#f0633f"/><path d="M0 ${H*.93}Q${W*.3} ${H*.87} ${W*.6} ${H*.94}T${W} ${H*.91}V${H}H0Z" fill="#c9452a"/><rect x="${gx-150}" y="${gy}" width="300" height="26" rx="13" fill="#141d66"/>`;
+    g+=`<g class="ship" id="big" style="transform:${put(gx,gy-60*k,0,k)}">${SHIP}</g><g id="num"></g>`;
+  }else{
+    const n=PADS.length,rx=W*.5-70,ry=H*.5-70;
+    ring=PADS.map((m,i)=>{const a=-Math.PI/2+i/n*Math.PI*2;return{m,x:W/2+Math.cos(a)*rx,y:H/2+Math.sin(a)*ry}});
+    g+=`<polyline id="line" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`;
+    g+=`<g transform="translate(${W/2} ${H/2})"><g class="planet" id="mid"><g transform="scale(${Math.min(W,H)/640})">${PLANETS[1].art}</g></g></g>`;
+    g+=ring.map((s,i)=>`<g transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})"><path class="star${lit.has(i)?' lit':''}" data-s="${i}" style="--c:${hue(s.m)}" stroke-linejoin="round" d="${starPath(34)}"/></g>`).join('');
+  }
+  stage.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+  if(S.mode==='count')number();if(S.mode==='stars')lines();
+}
+function number(){
+  const x=wide?W*.3:W*.5,y=wide?H*.5:H*.27,n=S.from;let s;
+  if(flying){const f=wide?Math.min(190,W*.13):170;s=`<text x="${x}" y="${y-f*.1}" font-size="${f}">Blast</text><text x="${x}" y="${y+f*.85}" font-size="${f}">off!</text>`}
+  else{const f=wide?460:330,w=n>5?52:78;s=`<text x="${x}" y="${y+f*.22}" font-size="${f}">${count}</text>`;
+    for(let i=0;i<n;i++)s+=`<circle cx="${x+(i-(n-1)/2)*w}" cy="${y+f*.4}" r="${w*.33}" fill="${i<count?'#7df0c8':'#4455c8'}"/>`}
+  $('num').innerHTML=s;
+}
+const lines=()=>$('line')?.setAttribute('points',trail.map(i=>ring[i].x.toFixed(0)+','+ring[i].y.toFixed(0)).join(' '));
+
+// ---- sound ----
+let ac,master,noise;
+function audio(){
+  if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    ac=new C();master=ac.createGain();const k=ac.createDynamicsCompressor();master.connect(k).connect(ac.destination);volume();
+    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+const volume=()=>{if(ac)master.gain.setTargetAtTime((S.vol/100)**2*(S.calm?.6:1),ac.currentTime,.03)};
+const TONE={twinkle:{p:[[1,.42,1.8],[2,.2,1.4],[4,.08,.8],[7,.03,.3]],type:'sine',a:.005},
+ dream:{p:[[1,.2,6],[1.006,.2,6],[2.003,.1,5],[3,.04,4]],type:'triangle',a:.14},
+ bloop:{p:[[1,.5,.5],[2,.12,.3]],type:'sine',a:.01,bend:.55}};
+function voice(m,delay=0,g0=1){
+  if(!ac)return{stop(){}};
+  const T=TONE[S.sound]||TONE.twinkle,t=ac.currentTime+delay,out=ac.createGain(),f=440*2**((m-69)/12),a=S.calm?Math.max(T.a,.08):T.a,os=[];
+  out.gain.value=g0;out.connect(master);
+  for(const [r,g,d] of T.p){const o=ac.createOscillator(),e=ac.createGain();o.type=T.type;
+    if(T.bend){o.frequency.setValueAtTime(f*r*T.bend,t);o.frequency.exponentialRampToValueAtTime(f*r,t+.12)}else o.frequency.value=f*r;
+    e.gain.setValueAtTime(.0001,t);e.gain.linearRampToValueAtTime(g,t+a);e.gain.exponentialRampToValueAtTime(.0001,t+a+d);
+    o.connect(e).connect(out);o.start(t);o.stop(t+a+d+.05);os.push([o,a+d])}
+  os.sort((x,y)=>y[1]-x[1])[0][0].onended=()=>out.disconnect();
+  return{stop(){if(S.sound==='dream')out.gain.setTargetAtTime(0,ac.currentTime,.25)}};
+}
+const tune=ms=>ms.forEach((m,i)=>voice(m,.18+i*(S.calm?.3:.16),.55));
+function whoosh(){
+  if(!ac)return;const t=ac.currentTime,d=S.calm?4:2.8,n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  n.buffer=noise;n.loop=true;f.type='lowpass';f.frequency.setValueAtTime(180,t);f.frequency.linearRampToValueAtTime(S.calm?600:1400,t+d*.6);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(S.calm?.14:.35,t+.5);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  n.connect(f).connect(g).connect(master);n.start(t);n.stop(t+d+.05);n.onended=()=>g.disconnect();
+}
+function talk(t){if(!S.speak||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.85;u.volume=S.vol/100;speechSynthesis.speak(u)}catch{}}
+
+// ---- playing: every input calls down(id,note) and up(id) ----
+const held=new Map(),last=new Map();let lastAny=-1e9;
+const starFor=m=>{let b=0;PADS.forEach((p,i)=>{if(Math.abs(p-m)<Math.abs(PADS[b]-m))b=i});return b};
+function down(id,m){
+  if(held.has(id))return;
+  const now=performance.now();
+  // in Planets and Blast off a whole hand landing at once counts as a single touch
+  if(S.mode==='stars'?now-(last.get(m)??-1e9)<S.gap:now-lastAny<Math.max(S.gap,150))return;
+  lastAny=now;last.set(m,now);
+  const h={v:voice(m),t:now};held.set(id,h);
+  if(S.mode==='trip')hop(m);else if(S.mode==='count')tick();else star(h,starFor(m));
+}
+function up(id){
+  const h=held.get(id);if(!h)return;held.delete(id);h.v.stop();
+  if(h.s===undefined)return;
+  const wait=Math.max(0,(S.calm?1200:450)-(performance.now()-h.t));
+  setTimeout(()=>{const on=[...held.values()].map(x=>x.s).filter(x=>x!==undefined);
+    if(!on.includes(h.s))stage.querySelector(`[data-s="${h.s}"]`)?.classList.remove('held');
+    if(!on.length)$('mid')?.classList.remove('up','here')},wait);
+}
+const allUp=pre=>{for(const id of [...held.keys()])if(!pre||id.startsWith(pre))up(id)};
+let landT;
+function hop(m){
+  const from=at();
+  if(pos>=path.length-1){pos=0;hopHue=[];draw();talk('Earth');return}
+  pos++;const p=at(),ship=stage.querySelector('.ship'),k=ship.style.transform.match(/scale\((.+)\)/)[1];
+  const a=Math.atan2(p.y-from.y,p.x-from.x)*180/Math.PI+90;
+  ship.classList.add('fly');ship.style.transform=put(p.x,p.y,a,k);
+  stage.querySelectorAll('.planet.here').forEach(e=>e.classList.remove('here'));
+  clearTimeout(landT);const T=S.calm?1300:560;
+  if(p.stop===undefined){hopHue[pos]=hue(m);const c=stage.querySelector(`[data-h="${pos}"]`);if(c)c.style.fill=hue(m);landT=setTimeout(()=>ship.classList.remove('fly'),T)}
+  else{const i=p.stop;stage.querySelector(`[data-p="${i}"]`).classList.add('up','here');
+    tune(i===4?[60,64,67,72,76]:[60,64,67]);talk(PLANETS[i].n);
+    landT=setTimeout(()=>{ship.classList.remove('fly');ship.style.transform=put(p.x,p.y,0,k)},T)}
+}
+function tick(){
+  if(flying)return;
+  count--;
+  if(count>0){number();talk(String(count));return}
+  flying=true;number();talk('Blast off!');whoosh();
+  root.classList.add('launch');const s=$('big');s.classList.add('fly');
+  s.style.transform=s.style.transform.replace(/translate\(([^,]+),([^)]+)\)/,(_,x)=>`translate(${x},${-H*.7}px)`);
+  later(()=>{flying=false;count=S.from;root.classList.remove('launch');draw()},S.calm?5200:3400);
+}
+function star(h,i){
+  h.s=i;lit.add(i);if(trail.at(-1)!==i)trail.push(i);if(trail.length>10)trail.shift();
+  stage.querySelector(`[data-s="${i}"]`)?.classList.add('lit','held');$('mid')?.classList.add('up','here');lines();
+  if(lit.size===PADS.length&&!root.classList.contains('party')){tune([60,64,67,72,76,79]);root.classList.add('party');
+    later(()=>{root.classList.remove('party');lit.clear();trail=[];draw()},S.calm?4000:2600)}
+}
+function fresh(){timers.forEach(clearTimeout);timers=[];clearTimeout(landT);root.classList.remove('launch','party');
+  allUp();flying=false;pos=0;hopHue=[];count=S.from;lit.clear();trail=[];lastAny=-1e9;show();draw()}
+function show(){
+  root.classList.toggle('calm',S.calm);
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
+  for(const k of ['sound','hops','from','gap','vol'])$(k).value=S[k];
+  $('calm').checked=S.calm;$('speak').checked=S.speak;volume();
+}
+
+// ---- SPOKE over USB-MIDI ----
+let midi;
+const say=t=>$('status').textContent=t;
+function wire(){
+  const ins=[...midi.inputs.values()].filter(p=>p.state==='connected');
+  for(const p of ins)p.onmidimessage=e=>{
+    const [s,n,v]=e.data,cmd=s&0xf0,id='m'+p.id+'/'+(s&15)+'/'+n;
+    if(cmd===0x90&&v>0)down(id,n);else if(cmd===0x80||cmd===0x90)up(id)};
+  if(!ins.length)allUp('m');
+  say(ins.length?'Ready. Touch a pad, or anything clipped to one.':'No board yet. Plug SPOKE in and it will join by itself.');
+}
+async function connect(){
+  audio();
+  const blocked=window.top!==window.self?'This preview can only be played by tapping. Open the page file in Chrome or Edge to use SPOKE.':null;
+  if(midi){wire();return}
+  if(!navigator.requestMIDIAccess){say(blocked||'This browser cannot hear SPOKE. Use Chrome or Edge on a laptop or Chromebook.');return}
+  say('If the browser asks about MIDI devices, choose Allow.');
+  try{midi=await navigator.requestMIDIAccess();midi.onstatechange=e=>{
+      if(e.port.type!=='input')return;
+      if(e.port.state==='disconnected')allUp('m'+e.port.id+'/');wire()};
+    wire();$('start').hidden=true}
+  catch{say(blocked||'The browser blocked the board. Allow MIDI devices in the site settings, then press Start again.')}
+}
+$('start').onclick=connect;
+
+// ---- fingers, switches and keys ----
+function tapNote(e){
+  const b=stage.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+  if(S.mode!=='stars')return TAPS[Math.min(4,Math.max(0,Math.floor(x*5)))];
+  let best=ring[0],d=1e9;for(const s of ring){const q=Math.hypot(s.x-x*W,s.y-y*H);if(q<d){d=q;best=s}}return best.m;
+}
+stage.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();audio();down('p'+e.pointerId,tapNote(e))});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>up('p'+e.pointerId));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('click',e=>{if(e.detail===0&&!held.size){audio();down('a',TAPS[2]);setTimeout(()=>up('a'),300)}});
+const KEYS={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Digit5:4,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,Numpad5:4,ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:3,Space:4};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const here=e.target===stage;
+  if(!here&&e.target.closest?.('button,select,input'))return;
+  const i=here&&e.code==='Enter'?2:KEYS[e.code];
+  if(i===undefined)return;
+  e.preventDefault();if(e.repeat)return;audio();down('k'+e.code,TAPS[i])});
+addEventListener('keyup',e=>{if(e.target===stage&&e.code==='Space')e.preventDefault();up('k'+e.code)});
+addEventListener('blur',()=>{allUp('k');allUp('p')});
+
+// ---- controls ----
+// a mouse click should not leave a control focused, or the space bar would press it again
+document.addEventListener('click',e=>{const b=e.target.closest('header button,#back');if(b&&e.detail>0)b.blur()});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;audio();fresh();save()}));
+$('more').onclick=()=>{const o=$('panel').hidden;$('panel').hidden=!o;$('more').setAttribute('aria-expanded',o)};
+$('sound').onchange=e=>{S.sound=e.target.value;save()};
+for(const k of ['hops','from'])$(k).onchange=e=>{S[k]=+e.target.value;fresh();save()};
+$('gap').onchange=e=>{S.gap=+e.target.value;save()};
+$('vol').oninput=e=>{S.vol=+e.target.value;volume();save()};
+$('calm').onchange=e=>{S.calm=e.target.checked;show();save()};
+$('speak').onchange=e=>{S.speak=e.target.checked;save()};
+$('full').onclick=()=>{audio();root.classList.add('kid');document.documentElement.requestFullscreen?.().catch(()=>{})};
+$('back').onclick=()=>{root.classList.remove('kid');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)root.classList.remove('kid')});
+show();
+let sizeT;const sized=new ResizeObserver(()=>{clearTimeout(sizeT);sizeT=setTimeout(()=>{if(!flying)draw()},60)});
+draw();sized.observe(stage);
+}
+</script>
+</body>
+</html>
