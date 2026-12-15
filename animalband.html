@@ -30,7 +30,7 @@ h1{font-size:24px;line-height:1.05;margin:0;font-weight:600}
 .modes{display:flex;border:2px solid #7d70ab;border-radius:24px;padding:2px;background:none;margin:0}
 .modes button{border:0;background:none;border-radius:20px;min-height:44px;padding:4px 14px}
 .modes button[aria-pressed=true]{background:#fff;color:var(--ink)}
-.kid header,.kid #panel{display:none}
+.kid header,.kid #panel,.kid #lights{display:none}
 #back{position:fixed;top:10px;right:10px;z-index:5;background:var(--ink);display:none}
 .kid #back{display:block}
 @media(max-width:620px){header{gap:8px;padding:10px 12px}h1{font-size:20px}.ctl,.modes button{padding-inline:11px;font-size:15px}#status{flex-basis:100%;order:5;font-size:15px}}
@@ -45,6 +45,7 @@ h1{font-size:24px;line-height:1.05;margin:0;font-weight:600}
     <button data-mode="follow" aria-pressed="false">Follow</button>
   </div>
   <button class="ctl" id="more" aria-expanded="false" aria-controls="panel">Settings</button>
+  <button class="ctl" id="lightsbtn" aria-expanded="false" aria-controls="lights">Match lights</button>
   <button class="ctl" id="full">Big screen</button>
 </header>
 
@@ -66,6 +67,103 @@ h1{font-size:24px;line-height:1.05;margin:0;font-weight:600}
   <p>Free play: every pad sings. One touch: any pad, anywhere, plays the next note of the song, so one movement is enough. Follow: touch the bright animal to play the tune.</p>
   <p>No board? Tap the animals, or use keys 1 to 5. The arrow keys and space bar work too, so a Makey Makey can play this page.</p>
 </section>
+
+<style>
+#lights{padding:4px 16px 16px;max-height:60vh;overflow:auto}
+#lights h2{font-size:21px;line-height:1.2;margin:0 0 4px;font-weight:600}
+#lights p,#lights ol{margin:0 0 10px;font-size:16px;max-width:110ch}#lights ol{padding-left:22px}
+#lights .go{background:var(--hot);border-color:var(--hot);color:var(--ink);font-weight:600}#lights .go:hover{background:#ffe588}
+#lights div{display:flex;flex-wrap:wrap;gap:10px}
+#lmsg:not(:empty){background:#fff;color:var(--ink);border-radius:12px;padding:10px 14px}
+</style>
+<section id="lights" aria-label="Match the board lights" hidden>
+  <h2>Make the lights on SPOKE match the animals</h2>
+  <p>Each pad will glow in its animal's colour, and shine brighter when touched. This changes the code on the board, so it stays that way until you change it back.</p>
+  <ol><li>Plug SPOKE in. It appears on your computer as a drive called CIRCUITPY.</li><li>Press Change the lights, open the CIRCUITPY drive and choose the file <b>code.py</b>.</li><li>If the browser asks to save changes, allow it. SPOKE restarts by itself.</li></ol>
+  <p id="lmsg" role="status"></p>
+  <div><button class="ctl go" id="lgo">Change the lights</button><button class="ctl" id="lsure" hidden>Replace my code anyway</button><button class="ctl" id="lundo">Put the old lights back</button><button class="ctl" id="lcopy">Copy the code instead</button></div>
+</section>
+<script type="text/plain" id="stock"># This is the default code for the main SPOKE board. If you have the mini version or an older version with a visible Raspbery Pi Pico board attached, then use the code in the /SPOKE-mini folder on Github
+
+#This code sets up the touch pins as capacitive touch sensors, it also sets up the neopixels to match the touch sensor it is next to. The MIDI-out in this example os polyphonic on/off. Read through the code to see what each section does and edit the parts you need!
+
+import time
+import board
+import touchio
+import digitalio
+import usb_midi
+import adafruit_midi
+from adafruit_midi.note_on import NoteOn
+from adafruit_midi.note_off import NoteOff
+import neopixel
+from rainbowio import colorwheel
+
+
+# MIDI note numbers corresponding to each touch pin
+midi_notes = [98, 96, 93, 91, 88, 86, 84, 81, 79, 76, 74, 72, 69, 67, 64, 62, 60, 57, 55, 52, 50, 48, 45, 43, 40, 38, 36]
+
+# Define the touch pins
+touch_pins = [
+    board.GP1, board.GP2, board.GP3, board.GP4, board.GP5, board.GP6, board.GP7, board.GP8,
+    board.GP9, board.GP10, board.GP11, board.GP12, board.GP13, board.GP14, board.GP15, board.GP16,
+    board.GP17, board.GP18, board.GP19, board.GP20, board.GP21, board.GP22, board.GP23, board.GP24,
+    board.GP25, board.GP28, board.VOLTAGE_MONITOR
+]
+
+# Initialize touch sensors
+touch_sensors = []
+for pin in touch_pins:
+    try:
+        touch_sensors.append(touchio.TouchIn(pin))
+    except ValueError:
+        print(f"No pulldown resistor found on pin {pin}, skipping...")
+
+# MIDI setup
+midi = adafruit_midi.MIDI(midi_out=usb_midi.ports[1], out_channel=0)
+
+# State tracking
+note_played = [False] * len(touch_pins)
+
+# NeoPixel setup
+num_pixels = len(touch_sensors)
+pixels = neopixel.NeoPixel(board.GP0, num_pixels, brightness=0.03, auto_write=True)
+
+# Startup animation
+def rainbow(speed, duration, step_size=10):
+    start_time = time.monotonic()
+    while time.monotonic() - start_time < duration:
+        for j in range(0, 256, step_size):
+            for i in range(num_pixels):
+                pixel_index = (i * 256 // num_pixels + j) % 256
+                pixels[i] = colorwheel(pixel_index)
+            pixels.show()
+            if time.monotonic() - start_time >= duration:
+                return
+            time.sleep(speed)
+
+# Fill all pixels blue
+def all_blue():
+    pixels.fill((0, 0, 255))
+    pixels.show()
+
+# Start
+rainbow(0.01, 2, step_size=10)
+all_blue()
+
+# Main loop
+while True:
+    for i, touch_sensor in enumerate(touch_sensors):
+        if touch_sensor.value:
+            if not note_played[i]:
+                midi.send(NoteOn(midi_notes[i], 120))
+                note_played[i] = True
+                pixels[i] = (255, 0, 255)
+        else:
+            if note_played[i]:
+                midi.send(NoteOff(midi_notes[i], 120))
+                note_played[i] = False
+                pixels[i] = (0, 0, 255)
+</script>
 
 <style>
 #trail{display:flex;justify-content:center;gap:4px;padding:8px 12px;background:var(--ink)}
@@ -244,6 +342,63 @@ addEventListener('blur',()=>{allUp('k');allUp('p')});
 document.addEventListener('click',e=>{const b=e.target.closest('header button,#back');if(b&&e.detail>0)b.blur()});
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;step=0;audio();show();save()}));
 $('more').onclick=()=>{const o=$('panel').hidden;$('panel').hidden=!o;$('more').setAttribute('aria-expanded',o)};
+// ---- match the board's NeoPixels to the animals ----
+const MARK='# --- Animal band colours';
+const BLOCK=`
+${MARK}: matches the SPOKE animal band web page ---
+# Cat coral, Duck blue, Elephant yellow, Giraffe green, Alligator pink.
+# Made stronger than the screen colours, because LEDs look paler.
+CAT, DUCK, ELEPHANT, GIRAFFE, ALLIGATOR = (255, 40, 10), (0, 110, 255), (255, 150, 0), (0, 255, 70), (255, 30, 110)
+ANIMALS = (CAT, CAT, DUCK, ELEPHANT, ELEPHANT, ELEPHANT, GIRAFFE, GIRAFFE, ALLIGATOR, ALLIGATOR, ALLIGATOR, CAT)
+touched_colours = [ANIMALS[note % 12] for note in midi_notes]
+resting_colours = [(r // 5, g // 5, b // 5) for r, g, b in touched_colours]
+
+def show_animals():
+    pixels.fill((0, 0, 0))
+    pixels.brightness = 0.15
+    for n in range(num_pixels):
+        pixels[n] = resting_colours[n]
+    pixels.show()
+`;
+// changes only the lines that set colours; returns null if the code isn't laid out like the standard code
+function recolour(t){
+  const neo=/^pixels[ \t]*=[ \t]*neopixel\.NeoPixel\(.*\)[ \t]*$/m,rest=/^([ \t]+)pixels\[i\][ \t]*=[ \t]*\(0,[ \t]*0,[ \t]*255\)/m,hit=/^([ \t]+)pixels\[i\][ \t]*=[ \t]*\(255,[ \t]*0,[ \t]*255\)/m,call=/^all_blue\(\)[ \t]*$/m,notes=/^midi_notes[ \t]*=[ \t]*\[/m;
+  if(![neo,rest,hit,call,notes].every(x=>x.test(t))||!/^num_pixels[ \t]*=/m.test(t)||t.search(notes)>t.search(neo))return null;
+  return t.replace(neo,m=>m+'\n'+BLOCK).replace(hit,'$1pixels[i] = touched_colours[i]').replace(rest,'$1pixels[i] = resting_colours[i]').replace(call,'show_animals()')}
+const stock=$('stock').textContent,lsay=t=>$('lmsg').textContent=t;
+let boardFile=null,pending=null;
+const oldCode=()=>{try{return localStorage.getItem('spoke-band-code')}catch{return null}};
+async function pick(){
+  if(window.top!==window.self){lsay('This preview cannot change the board. Open the downloaded page file in Chrome or Edge on a computer.');return null}
+  if(!window.showOpenFilePicker){lsay('This browser cannot save to the board. Use Chrome or Edge on a computer, or press Copy the code instead and paste it into code.py.');return null}
+  try{const [f]=await showOpenFilePicker({id:'spoke',types:[{description:'SPOKE code',accept:{'text/x-python':['.py']}}]});
+    if(f.name!=='code.py'){lsay(`You chose ${f.name}. Please choose the file called code.py on the CIRCUITPY drive.`);return null}
+    if(await f.requestPermission?.({mode:'readwrite'})==='denied'){lsay('The browser was not allowed to save. Nothing has changed. Try again and choose Allow.');return null}
+    return f}
+  catch(e){lsay(e.name==='AbortError'?'No file chosen. Nothing has changed.':'That file could not be opened. Nothing has changed.');return null}}
+async function write(f,t,done){
+  lsay('Saving. Keep SPOKE plugged in.');
+  try{const w=await f.createWritable();await w.write(t);await w.close();
+    if(await(await f.getFile()).text()!==t)throw 0;lsay(done);return true}
+  catch{lsay('Saving did not finish. Check that SPOKE is plugged in and the CIRCUITPY drive is not full or read-only, then try again. If SPOKE has stopped working, press Put the old lights back.');return false}}
+async function keepOld(t){try{localStorage.setItem('spoke-band-code',t)}catch{}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/x-python'}));a.download='spoke-code-backup.py';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+const DONE='Done. SPOKE restarts, shows its rainbow, then glows in the animal colours. A backup of your old code is in your downloads.';
+$('lightsbtn').onclick=()=>{const o=$('lights').hidden;$('lights').hidden=!o;$('lightsbtn').setAttribute('aria-expanded',o)};
+$('lgo').onclick=async()=>{
+  $('lsure').hidden=true;pending=null;const f=await pick();if(!f)return;boardFile=f;
+  const t=(await(await f.getFile()).text()).replace(/\r\n/g,'\n');
+  if(t.includes(MARK)){lsay('This SPOKE already has the animal colours.');return}
+  if(/board\.LED\b/.test(t)&&!/neopixel/i.test(t)){lsay('This looks like a SPOKE-mini, which has no coloured lights. Nothing has changed.');return}
+  const n=recolour(t);
+  if(n){await keepOld(t);await write(f,n,DONE);return}
+  pending={f,t};$('lsure').hidden=false;lsay('This board has different code from the standard SPOKE code, so only the lights cannot be changed. You can replace all of it with the standard code plus animal colours. A backup is saved first. Nothing has changed yet.')};
+$('lsure').onclick=async()=>{if(!pending)return;const p=pending;pending=null;$('lsure').hidden=true;await keepOld(p.t);await write(p.f,recolour(stock),DONE)};
+$('lundo').onclick=async()=>{
+  $('lsure').hidden=true;pending=null;const f=boardFile||await pick();if(!f)return;boardFile=f;const o=oldCode();
+  if(!await write(f,o??stock,o===null?'Done. SPOKE is back to the standard code and blue lights.':'Done. Your old code is back on SPOKE.'))boardFile=null};
+$('lcopy').onclick=async()=>{try{await navigator.clipboard.writeText(recolour(stock));lsay('Copied. Open code.py on the CIRCUITPY drive, keep a copy of it, then replace everything in it with this code and save.')}catch{lsay('The browser did not allow copying.')}};
+
 $('sound').onchange=e=>{S.sound=e.target.value;save()};
 $('song').onchange=e=>{S.song=+e.target.value;step=0;trail();save()};
 $('gap').onchange=e=>{S.gap=+e.target.value;save()};
