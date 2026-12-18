@@ -656,7 +656,7 @@ let playing=false,nextPly=0,nextT=0,timer=0,queue=[];
 const game=()=>games[gi];
 async function play(){
   if(!game()||!game().moves.length)return toast("Load a game first.");
-  if(!slices.some(Boolean))return toast("Every square is empty. Add a sound and press Auto-slice.");
+  if(!slices.some(Boolean))return toast(files.length?"Every square is empty. Press Auto-slice to fill the board.":"There are no sounds yet. Upload some audio first.");
   await wake();
   if(pos>=game().moves.length)showPos(0);
   nextPly=pos;nextT=AC.currentTime+.08;playing=true;queue=[];
@@ -917,16 +917,16 @@ function removeFile(f){
   if(cur===f.id)openFile(files[0]?files[0].id:null);else filesUi();changed();hitNote();
 }
 async function importAudio(list){
-  let added=0;const bad=[];
+  let added=0;const bad=[],blank=!slices.some(Boolean),fresh=[];
   for(const file of list){toast(`Loading ${file.name}`,60000);
-    try{const bytes=await file.arrayBuffer(),f=await addFile(file.name.replace(/\.[a-z0-9]{2,5}$/i,""),file.type,bytes);added++;
+    try{const bytes=await file.arrayBuffer(),f=await addFile(file.name.replace(/\.[a-z0-9]{2,5}$/i,""),file.type,bytes);added++;fresh.push(f);
       DB.put("file:"+f.id,bytes);cur=f.id}
     catch(e){console.warn(e);bad.push(file.name)}
   }
-  if(added){openFile(cur);changed()}
+  if(added){if(blank){mark();fillEmpty(fresh);cur=fresh[0].id}openFile(cur);changed()}
   if(bad.length)return toast(`${bad.join(", ")} couldn't be read as audio. Try WAV, MP3, M4A, OGG or FLAC.`,8000);
   if(!added)return;
-  toast(slices.some(Boolean)?`Added ${added} sound${added>1?"s":""}. Press Auto-slice, or pick a square and choose a piece by hand.`:`Added. Press Auto-slice to fill the board.`);
+  toast(blank?`Added ${added} sound${added>1?"s":""} and filled the board.`:`Added ${added} sound${added>1?"s":""}. Press Auto-slice, or pick a square and choose a piece by hand.`);
 }
 /* recording */
 let rec=null;
@@ -1034,49 +1034,40 @@ function restore(o){
 }
 $("bReset").onclick=async()=>{if(!confirm("Start again? This clears your sounds, slices and game from this browser."))return;await wipe();await DB.del("state");await firstRun()};
 
-/* ============ Starter sounds (made here, so the page works at once) ============ */
-function starter(kind){
-  const sr=44100,out=new Float32Array(sr*16);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  if(kind==="drums"){const st=.25;for(let i=0;i<64;i++){const k=["kick","hat","snare","hat","kick","kick","snare","hat","tom","hat","snare","clap","kick","hat","snare","tom"][i%16],o=Math.floor(i*st*sr),v=.85+rnd()*.15,tn=1+((i>>4)-1.5)*.12;let ph=0,lp=0,pr=0;
-      for(let n=0;n<st*sr*.96;n++){const t=n/sr,w=rnd()*2-1;let x=0;
-        if(k==="kick"){ph+=2*Math.PI*(48+150*Math.exp(-t*38))*tn/sr;x=Math.sin(ph)*Math.exp(-t*13)}
-        else if(k==="tom"){ph+=2*Math.PI*(95+90*Math.exp(-t*20))*tn/sr;x=Math.sin(ph)*Math.exp(-t*15)*.9}
-        else if(k==="snare"){ph+=2*Math.PI*185*tn/sr;x=(w*.6*Math.exp(-t*20)+Math.sin(ph)*.5*Math.exp(-t*28))}
-        else if(k==="clap"){const e=t<.03?Math.exp(-(t%.01)*260):Math.exp(-(t-.03)*24);lp+=.5*(w-lp);x=(w-lp)*e*.9}
-        else{x=(w-pr)*.28*Math.exp(-t*(i%4===3?28:70));pr=w}
-        out[o+n]=x*v*.8*Math.min(1,(st*sr*.96-n)/200)}}}
-  else{const sc=[0,3,5,7,10];for(let i=0;i<32;i++){const deg=[0,2,4,1,3,5,2,7][i%8]+(i>>3),f=146.83*Math.pow(2,(sc[deg%5]+12*Math.floor(deg/5))/12),o=Math.floor(i*.5*sr);
-      for(let n=0;n<.485*sr;n++){const t=n/sr;out[o+n]=.5*Math.min(1,t*700)*Math.min(1,(.485-t)*60)*(Math.sin(2*Math.PI*f*t)*Math.exp(-t*5)+.4*Math.sin(2*Math.PI*f*3.93*t)*Math.exp(-t*16)+.2*Math.sin(2*Math.PI*f*9.2*t)*Math.exp(-t*45))}}}
-  return wavBytes([out],sr);
-}
-async function loadExamples(){ // resolves to how many files couldn't be read
-  let bad=0;
-  if(!/^https?:$/.test(location.protocol))return bad; // browsers block this for files opened from disk
+/* ============ Example sounds from the assets folder ============ */
+const onWeb=/^https?:$/.test(location.protocol);
+async function grab(url){try{const r=await fetch(url);return r.ok&&!/text\/html/.test(r.headers.get("content-type")||"")?r:null}catch(e){return null}}
+async function loadExamples(){ // returns {added,bad}; stops at the first missing number
+  const added=[],bad=[];if(!onWeb)return{added,bad};
   for(let n=1;n<=EXAMPLES_MAX;n++){
-    let res;try{res=await fetch(`${EXAMPLES_FOLDER}${n}.wav`)}catch(e){break}
-    if(!res.ok||/text\/html/.test(res.headers.get("content-type")||""))break;
+    const res=await grab(`${EXAMPLES_FOLDER}${n}.wav`)||await grab(`${EXAMPLES_FOLDER}${n}.WAV`);
+    if(!res)break;
     toast(`Loading example sound ${n}`,60000);
-    try{const b=await res.arrayBuffer(),f=await addFile(String(n),"audio/wav",b);DB.put("file:"+f.id,b);
+    try{const b=await res.arrayBuffer(),f=await addFile(String(n),"audio/wav",b);DB.put("file:"+f.id,b);added.push(f);
       if(!cur)openFile(f.id);else filesUi()}
-    catch(e){console.warn(`${n}.wav`,e);bad++}
+    catch(e){console.warn(`${n}.wav`,e);bad.push(`${n}.wav`)}
   }
-  return bad;
+  return{added,bad};
 }
-async function firstRun(){
+function fillEmpty(fs){ // share the empty squares equally between these sounds
+  const e=slices.map((s,i)=>s?-1:i).filter(i=>i>=0);
+  fs.forEach((f,i)=>{const a=Math.floor(e.length*i/fs.length),b=Math.floor(e.length*(i+1)/fs.length);
+    if(b>a)cut(f,b-a).forEach((p,j)=>slices[e[a+j]]={file:f.id,start:p.start,end:p.end,gain:0,pitch:0,rev:false})});
+}
+async function withExamples(){
   const lock=["bReset","bOpen"].map($);lock.forEach(b=>b.disabled=true);booting=true;
   try{
-    S={...DEFAULTS};flipped=false;settingsUi();openFile(null);loadPgn(FAMOUS,true);layout();select(28);
-    const bad=await loadExamples();
-    if(!files.length)for(const[k,n]of[["drums","Starter drums"],["mallet","Starter mallets"]]){const b=starter(k),f=await addFile(n,"audio/wav",b);DB.put("file:"+f.id,b)}
-    // share the board equally between the sounds, unless someone has already started filling it
-    if(!slices.some(Boolean)){
-      files.forEach((f,i)=>{const a=Math.floor(64*i/files.length),b=Math.floor(64*(i+1)/files.length);
-        cut(f,b-a).forEach((p,j)=>slices[a+j]={file:f.id,start:p.start,end:p.end,gain:0,pitch:0,rev:false})});
-    }
-    if(!cur)openFile(files[0].id);select(sel);hitNote();
-    toast(bad?`${bad} example sound${bad>1?"s":""} couldn't be read as audio.`:"",bad?7000:0);
+    const{added,bad}=await loadExamples();fillEmpty(added);
+    if(!fileOf(cur)&&files[0])openFile(files[0].id);filesUi();select(sel);hitNote();
+    if(bad.length)toast(`${bad.join(", ")} couldn't be read as audio.`,9000);
+    else if(onWeb&&!added.length)toast(`Couldn't find ${EXAMPLES_FOLDER}1.wav next to this page.`,9000);
+    else toast("",0);
   }finally{booting=false;lock.forEach(b=>b.disabled=false)}
   changed();
+}
+async function firstRun(){
+  S={...DEFAULTS};flipped=false;settingsUi();openFile(null);loadPgn(FAMOUS,true);layout();select(28);
+  await withExamples();
 }
 
 /* ============ Wiring ============ */
@@ -1103,11 +1094,16 @@ new ResizeObserver(()=>{drawBg()}).observe(board);new ResizeObserver(()=>drawWav
 
 (async()=>{
   $("bUndo").disabled=true;$("storeNote").textContent="Your sounds, slices and settings are kept in this browser.";
-  settingsUi();
+  settingsUi();if(!onWeb)$("noFiles").textContent="Example sounds only load once this page is on a website. To use them here, press Upload audio and select them all.";
   if(!await DB.open())storeFail();
   let o=null;try{o=await DB.get("state")}catch(e){}
-  if(o){let lost=0;for(const f of o.files){try{const b=await DB.get("file:"+f.id);if(!b)throw 0;await addFile(f.name,f.type,b,f.id,f.color)}catch(e){lost++}}
-    restore(o);if(lost)toast(`${lost} saved sound${lost>1?"s":""} couldn't be restored.`,7000)}
+  // the first versions saved built-in "Starter" sounds: drop them and use the example files instead
+  const isOld=f=>/^Starter (drums|mallets)$/.test(f.name);
+  if(o&&o.files.length){let lost=0,old=false;
+    for(const f of o.files){if(isOld(f)){old=true;DB.del("file:"+f.id);continue}
+      try{const b=await DB.get("file:"+f.id);if(!b)throw 0;await addFile(f.name,f.type,b,f.id,f.color)}catch(e){lost++}}
+    restore(o);if(old)await withExamples();
+    if(lost)toast(`${lost} saved sound${lost>1?"s":""} couldn't be restored.`,7000)}
   else await firstRun();
   document.body.dataset.ready="1";
 })();
