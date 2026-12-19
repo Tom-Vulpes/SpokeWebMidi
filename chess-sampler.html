@@ -75,6 +75,9 @@ main{display:grid;grid-template-columns:minmax(340px,min(44vw,calc(100vh - 170px
 .sq.drop{box-shadow:inset 0 0 0 7px var(--hot)}
 .pc{position:absolute;width:12.5%;height:12.5%;pointer-events:none;transition:left .13s ease-out,top .13s ease-out;z-index:4}
 .pc svg{position:absolute;left:13%;top:1%;width:74%;height:74%;overflow:visible}
+.board>#trace{z-index:3;pointer-events:none}
+#scope{display:block;width:calc(100% + 12px);height:64px;margin:6px -6px 0;background:#000}
+.under label{display:flex;align-items:center;gap:8px}
 .under{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;margin-top:16px}
 .nowline{font-size:19px;min-height:27px}
 .moves{margin-top:14px;background:var(--paper);border:1px solid var(--line);max-height:228px;overflow:auto;padding:8px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:0 12px;position:relative}
@@ -144,10 +147,11 @@ textarea{width:100%;height:130px;margin-top:8px;border:1px solid var(--soft);pad
 <main>
  <div class="left">
   <div class="players"><b id="names"></b><span id="result"></span></div>
-  <div class="board" id="board" role="group" aria-label="Chess board. Each square holds one slice."><canvas id="bg"></canvas></div>
+  <div class="board" id="board" role="group" aria-label="Chess board. Each square holds one slice."><canvas id="bg"></canvas><canvas id="trace" aria-hidden="true"></canvas></div>
+  <canvas id="scope" role="img" aria-label="Live waveform of the sound that is playing"></canvas>
   <div class="under">
     <p class="nowline" id="now" aria-live="off"></p>
-    <button id="bFlip">Flip board</button>
+    <div class="row"><label>Trace on board <select data-s="scope"><option value="rank">Along the move's row</option><option value="full">Across the whole board</option><option value="off">Off</option></select></label><button id="bFlip">Flip board</button></div>
   </div>
   <div class="moves" id="moves" aria-label="Moves"></div>
   <div class="gamebox">
@@ -237,6 +241,17 @@ textarea{width:100%;height:130px;margin-top:8px;border:1px solid var(--soft);pad
       <label class="f"><span>Stereo width, a to h <output data-o="width"></output></span><input type="range" min="0" max="100" data-s="width"></label>
     </div>
     <p class="note" id="playNote" style="margin-top:12px"></p>
+  </section>
+
+  <section>
+    <div class="head"><h2>Send to a DAW</h2></div>
+    <div class="row"><label class="row">Play through <select id="outSel" style="max-width:340px"><option value="">Browser's usual output</option></select></label>
+      <button id="bOut">Find audio outputs</button></div>
+    <ol class="note" style="margin:12px 0 0;padding-left:20px">
+      <li>Install a virtual audio cable: BlackHole on a Mac, or VB-Cable on Windows.</li>
+      <li>Press Find audio outputs and choose the cable here. The browser asks for microphone access to list outputs, but nothing is recorded.</li>
+      <li>In your DAW, set a stereo track's input to the same cable, then arm it. Turn on monitoring to hear it.</li>
+    </ol>
   </section>
 
   <section>
@@ -429,7 +444,7 @@ const FAMOUS=`[Event "The Opera Game"]
 /* ============ State ============ */
 const COLORS=["#58c4dd","#ff8a3d","#b79bff","#4fd6a0","#e6c34a","#ff85b8","#a9d65c","#c9bfba"];
 const OLD_COLORS=["#2f5fa8","#b4532a","#7a3e8e","#0f7c84","#8a6d10","#b0305e","#4b6a1f","#55606e"]; // from the first, light version
-const DEFAULTS={bpm:120,vol:.8,trig:"land",timing:"steady",step:"0.5",note:"ring",capFx:"stutter",chkFx:"echo",pitchBy:"none",end:"stop",swing:0,drift:100,width:50,
+const DEFAULTS={bpm:120,vol:.8,trig:"land",timing:"steady",step:"0.5",note:"ring",capFx:"stutter",chkFx:"echo",pitchBy:"none",end:"stop",swing:0,drift:100,width:50,scope:matchMedia("(prefers-reduced-motion:reduce)").matches?"off":"rank",
   snap:true,link:true,asScope:"one",asMethod:"hits",sens:55,gap:60,asTarget:"all",asOrder:"ranks",asFew:"split"};
 let S={...DEFAULTS};
 let files=[];           // {id,name,color,type,bytes,buffer,mono,peaks,rev,flux,hits}
@@ -460,18 +475,65 @@ let saveT,booting=false;
 function save(){if(booting)return;clearTimeout(saveT);saveT=setTimeout(()=>DB.put("state",stateObj()),350)}
 
 /* ============ Audio ============ */
-let AC=null,master=null;
+let AC=null,master=null,tap=null;
 function ac(){
   if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
-    master=chain(AC)}
+    master=chain(AC);tap=AC.createAnalyser();tap.fftSize=4096;tap.smoothingTimeConstant=0;master.out.connect(tap);if(wanted)restoreOutput()}
   return AC;
 }
 function chain(ctx){
   const g=ctx.createGain(),l=ctx.createDynamicsCompressor();
   l.threshold.value=-4;l.knee.value=3;l.ratio.value=16;l.attack.value=.002;l.release.value=.12;
-  g.gain.value=S.vol;g.connect(l);l.connect(ctx.destination);return g;
+  g.gain.value=S.vol;g.connect(l);l.connect(ctx.destination);g.out=l;return g;
 }
-async function wake(){const c=ac();if(c.state!=="running")await c.resume();return c}
+/* Output device. Chrome and Edge can point the audio engine at a device; others go through an <audio> element. */
+let sink={id:"",label:""},relay=null,wanted=null; // wanted: the device's name from last time, since browsers change the ids
+try{wanted=localStorage.getItem("sliceOutputName")||null}catch(e){}
+async function restoreOutput(){
+  let d=null;try{const l=await listOutputs();d=l.find(x=>x.label===wanted);if(l.length)outUi(l)}catch(e){}
+  if(d&&await useOutput(d.deviceId,d.label,true))return;
+  toast(`Sound isn't going to ${wanted} yet. Press Find audio outputs to reconnect it.`,9000);
+}
+function outUi(list){
+  const s=$("outSel");if(list){s.length=1;list.forEach(d=>s.add(new Option(d.label||"Unnamed output",d.deviceId)))}
+  if(sink.id&&![...s.options].some(o=>o.value===sink.id))s.add(new Option(sink.label,sink.id));
+  s.value=sink.id;
+}
+async function useOutput(id,label,quiet){
+  const c=ac(),out=master.out;
+  try{
+    if(c.setSinkId)await c.setSinkId(id);
+    else if(id){
+      if(!HTMLMediaElement.prototype.setSinkId)throw Error("unsupported");
+      if(!relay){relay={node:c.createMediaStreamDestination(),el:new Audio()};relay.el.srcObject=relay.node.stream}
+      await relay.el.setSinkId(id);
+      try{out.disconnect(c.destination)}catch(e){}out.connect(relay.node);relay.el.play().catch(()=>{});
+    }else if(relay){relay.el.pause();try{out.disconnect(relay.node)}catch(e){}out.connect(c.destination)}
+    sink={id,label};if(!quiet)toast(id?`Now playing through ${label}.`:"Now playing through the browser's usual output.");
+  }catch(e){
+    console.warn(e);
+    if(!quiet)toast(e.message==="unsupported"?"This browser can't choose an output. Use Chrome or Edge, or set the cable as your computer's sound output.":`Couldn't play through ${label}.`,9000);
+    outUi();return false;
+  }
+  wanted=label||null;try{label?localStorage.setItem("sliceOutputName",label):localStorage.removeItem("sliceOutputName")}catch(e){}
+  outUi();return true;
+}
+const listOutputs=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"&&d.deviceId&&d.deviceId!=="default"&&d.label);
+async function findOutputs(){
+  const md=navigator.mediaDevices;if(!md)return toast("Choosing an output only works on a secure (https) page.",8000);
+  if(md.selectAudioOutput){try{const d=await md.selectAudioOutput();await useOutput(d.deviceId,d.label)}catch(e){if(e.name!=="NotAllowedError")toast("No audio outputs found.")}return}
+  let l=await listOutputs();
+  if(!l.length){
+    try{(await md.getUserMedia({audio:true})).getTracks().forEach(t=>t.stop())}
+    catch(e){return toast(e.name==="NotFoundError"?"The browser needs an audio input before it will list outputs. A virtual cable counts as one, so install it, then restart the browser.":"The browser needs microphone access to list outputs. Allow it in the address bar, then try again.",9000)}
+    l=await listOutputs();
+  }
+  outUi(l);
+  const back=!sink.id&&l.find(d=>d.label===wanted);if(back)return useOutput(back.deviceId,back.label);
+  if(!l.length)return toast("This browser doesn't list outputs. Use Chrome or Edge, or set the cable as your computer's sound output.",9000);
+  toast(l.some(d=>/blackhole|cable|loopback|soundflower|voicemeeter|jack|virtual/i.test(d.label))?"Found your virtual cable. Choose it from the list.":`Found ${l.length} output${l.length>1?"s":""}, but no virtual cable. If you've just installed one, restart the browser.`,8000);
+}
+async function wake(){if(relay&&sink.id&&!AC.setSinkId)relay.el.play().catch(()=>{});const c=ac();if(c.state!=="running")await c.resume();return c}
 
 async function addFile(name,type,bytes,id,color){
   const buffer=await ac().decodeAudioData(bytes.slice(0));
@@ -510,7 +572,7 @@ function voice(ctx,out,hit,when,live){
   if(S.width&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=((hit.sq&7)-3.5)/3.5*S.width/100;g.connect(p);end=p}
   end.connect(out);
   src.start(when,back?f.buffer.duration-s.end:s.start);src.stop(when+d+.01);
-  if(live){const o={src,g};voices.add(o);src.onended=()=>{voices.delete(o);end.disconnect()};
+  if(live){const o={src,g};voices.add(o);scopeWake();src.onended=()=>{voices.delete(o);end.disconnect()};
     if(voices.size>72)kill(voices.values().next().value)}
   return d;
 }
@@ -518,7 +580,7 @@ function kill(o){voices.delete(o);const t=AC.currentTime;try{o.g.gain.cancelSche
 function hush(){[...voices].forEach(kill)}
 async function audition(sq){
   if(!slices[sq])return;const c=await wake();
-  if(!playing)hush();
+  if(!playing){hush();scopeSq=sq}
   const d=voice(c,master,{sq,gain:1},c.currentTime+.005,true);flash(sq,d);
 }
 
@@ -652,14 +714,14 @@ function plan(g,i){ // {dur,hits:[{sq,t,...}]}
 }
 
 /* ============ Transport ============ */
-let playing=false,nextPly=0,nextT=0,timer=0,queue=[];
+let playing=false,schedG=0,nextPly=0,nextT=0,timer=0,queue=[];
 const game=()=>games[gi];
 async function play(){
   if(!game()||!game().moves.length)return toast("Load a game first.");
   if(!slices.some(Boolean))return toast(files.length?"Every square is empty. Press Auto-slice to fill the board.":"There are no sounds yet. Upload some audio first.");
   await wake();
   if(pos>=game().moves.length)showPos(0);
-  nextPly=pos;nextT=AC.currentTime+.08;playing=true;queue=[];
+  schedG=gi;nextPly=pos;nextT=AC.currentTime+.08;playing=true;queue=[];
   clearInterval(timer);timer=setInterval(tick,25);tick();requestAnimationFrame(draw);ui();
 }
 function pause(){if(!playing)return;playing=false;clearInterval(timer);queue=[];hush();ui()}
@@ -669,13 +731,12 @@ function tick(){
   if(nextT<now-.2)nextT=now+.02; // machine slept
   let guard=0;
   while(nextT<now+ahead&&guard++<60){
-    const g=game();
+    let g=games[schedG];
     if(nextPly>=g.moves.length){
       if(S.end==="stop"){queue.push({t:nextT+.05,f:()=>{playing=false;clearInterval(timer);ui()}});nextT=Infinity;return}
-      if(S.end==="next"&&games.length>1){const n=(gi+1)%games.length;
-        if(queue.some(q=>q.game))return;
-        queue.push({t:nextT,game:true,f:()=>{setGame(n,true);nextPly=0;nextT=AC.currentTime+.05;tick()}});return}
-      nextPly=0;queue.push({t:nextT,f:()=>showPos(0)});nextT+=60/S.bpm;continue;
+      nextPly=0; // the first move of the next pass falls exactly where this pass ends
+      if(S.end==="next"&&games.length>1){const n=schedG=(schedG+1)%games.length;g=games[n];queue.push({t:nextT,f:()=>setGame(n,true)})}
+      else queue.push({t:nextT,f:()=>showPos(0)});
     }
     const i=nextPly,p=plan(g,i),t0=nextT;
     queue.push({t:t0,f:()=>showPos(i+1)});
@@ -691,7 +752,7 @@ async function goTo(p,sound){
   const g=game();if(!g)return;p=clamp(p,0,g.moves.length);const was=playing;
   if(was){queue=[];hush()}
   if(sound||was)await wake();
-  if(was){showPos(p>0?p-1:0);nextPly=Math.max(0,p-1);nextT=AC.currentTime+.03;tick();return}
+  if(was){schedG=gi;showPos(p>0?p-1:0);nextPly=Math.max(0,p-1);nextT=AC.currentTime+.03;tick();return}
   showPos(p);
   if(sound&&p>0){hush();const t0=AC.currentTime+.01;
     plan(g,p-1).hits.forEach(h=>{const d=voice(AC,master,h,t0+h.t,true);setTimeout(()=>{if(!playing&&pos===p)flash(h.sq,d||.12)},h.t*1000)})}
@@ -721,7 +782,7 @@ function showPos(p){
   for(let s=0;s<64;s++){const e=pcEl[s];
     if(!b[s]){if(e){e.remove();pcEl[s]=null}}
     else if(!e||e.dataset.p!==b[s]){if(e)e.remove();pcEl[s]=newPiece(b[s],s)}else place(e,s)}
-  pos=p;
+  pos=p;if(mv)scopeSq=mv.to;
   sqEl.forEach((e,s)=>e.classList.toggle("last",!!mv&&(s===mv.from||s===mv.to)));
   const n=$("now");
   if(!g)n.textContent="";else if(!mv)n.textContent=`${Math.ceil(g.moves.length/2)} moves to play`;
@@ -735,6 +796,33 @@ const calm=matchMedia("(prefers-reduced-motion:reduce)");
 function flash(s,d){
   const e=sqEl[s].firstChild,ms=clamp(d*1000,90,4000);e.getAnimations().forEach(a=>a.cancel());
   e.animate(calm.matches?[{opacity:.6},{opacity:.6}]:[{opacity:.85,transform:"scaleX(.12)"},{opacity:.55,transform:"scaleX(1)"}],{duration:ms,easing:"linear"});
+}
+/* Live scope: a full one under the board, and a faint trace on the board behind the pieces */
+let scopeSq=0,scopeRun=false,scopeY=null,scopeEnv=0,scopeQuiet=0;const scopeBuf=new Float32Array(4096);
+function scopeWake(){scopeQuiet=0;if(!scopeRun){scopeRun=true;requestAnimationFrame(scopeFrame)}}
+function trace(x,at,n,W,mid,amp){ // at: first sample, n: samples across the width
+  x.beginPath();const step=W>700?2:1.5;for(let px=0;px<=W;px+=step)x.lineTo(px,mid-clamp(scopeBuf[at+Math.floor(px/W*(n-1))],-1,1)*amp);x.stroke();
+}
+function scopeFrame(){
+  const[b,W,H]=fit($("trace")),[c,w,h]=fit($("scope"));
+  let pk=0;if(tap){tap.getFloatTimeDomainData(scopeBuf);for(let i=0;i<4096;i++){const v=Math.abs(scopeBuf[i]);if(v>pk)pk=v}}
+  scopeEnv=pk>scopeEnv?pk:scopeEnv*.9+pk*.1;
+  const sl=slices[scopeSq],f=sl&&fileOf(sl.file),col=f?f.color:"#ece5df",n=1800;
+  // start on a rising zero crossing so the picture holds still
+  let at=0;for(let i=1;i<4096-n;i++)if(scopeBuf[i-1]<=0&&scopeBuf[i]>0){at=i;break}
+  c.strokeStyle="#3a2227";c.lineWidth=1;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.stroke();
+  const on=scopeEnv>.003;
+  if(on){c.strokeStyle=col;c.lineWidth=2;c.lineJoin="round";trace(c,at,n,w,h/2,h/2-3)}
+  const row=(xy(scopeSq)[1]+.38)*H/8;scopeY=scopeY==null||!on||calm.matches?row:scopeY+(row-scopeY)*.3;
+  if(on&&S.scope!=="off"){
+    const full=S.scope==="full",mid=full?H/2:scopeY,amp=full?H*.3:H/8*.36;b.lineJoin="round";
+    b.globalAlpha=clamp(scopeEnv*4,0,1)*(full?.5:.85);
+    b.strokeStyle="#0b0607";b.lineWidth=full?4:4.5;trace(b,at,n,W,mid,amp); // dark edge keeps it readable on light squares
+    b.strokeStyle=col;b.lineWidth=full?1.5:2;trace(b,at,n,W,mid,amp);
+  }
+  scopeQuiet=on||voices.size||playing?0:scopeQuiet+1;
+  if(scopeQuiet>5){scopeRun=false;return}
+  requestAnimationFrame(scopeFrame);
 }
 function drawBg(){
   const c=$("bg"),r=board.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=Math.round(r.width*dpr);if(!W)return;
@@ -1004,7 +1092,7 @@ function wavBytes(chs,sr){
 function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 const fname=()=>gName(game()).replace(/[^\p{L}\d ]+/gu," ").replace(/\s+/g," ").trim().slice(0,60)||"Chess game";
 async function render(){
-  const g=game();let t=.05,end=0;const ev=[];
+  const g=game();let t=0,end=0;const ev=[];
   g.moves.forEach((m,i)=>{const p=plan(g,i);p.hits.forEach(h=>{ev.push([h,t+h.t]);const l=slices[h.sq];if(l){let d=sliceLen(h.sq)/Math.pow(2,(h.semis||0)/12);if(h.max)d=Math.min(d,h.max);end=Math.max(end,t+h.t+d)}});t+=p.dur});
   const total=Math.max(end,t)+.2;if(total>1200)throw Error("This game would run longer than 20 minutes. Raise the tempo or shorten the step, then export again.");
   const sr=ac().sampleRate,o=new OfflineAudioContext(2,Math.ceil(total*sr),sr),out=chain(o);
@@ -1074,6 +1162,8 @@ async function firstRun(){
 $("bPlay").onclick=()=>playing?pause():play();
 $("bStart").onclick=()=>{if(playing)goTo(1);else goTo(0)};
 $("bPrev").onclick=()=>goTo(pos-1,true);$("bNext").onclick=()=>goTo(pos+1,true);
+$("bOut").onclick=findOutputs;$("outSel").onchange=e=>{const o=e.target.selectedOptions[0];useOutput(o.value,o.value?o.textContent:"")};outUi();
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener("devicechange",async()=>{const l=await listOutputs();if(l.length)outUi(l)});
 $("bFlip").onclick=()=>{flipped=!flipped;layout();save()};
 $("bAudio").onclick=()=>$("inAudio").click();$("bPgn").onclick=()=>$("inPgn").click();
 $("inAudio").onchange=async e=>{const l=[...e.target.files];e.target.value="";await importAudio(l)};
@@ -1090,7 +1180,7 @@ addEventListener("dragenter",e=>{if(isF(e)){dz++;$("dropmsg").hidden=false}});ad
 addEventListener("dragover",e=>{if(isF(e))e.preventDefault()});
 addEventListener("drop",async e=>{if(!isF(e))return;e.preventDefault();dz=0;$("dropmsg").hidden=true;const l=[...e.dataTransfer.files],p=l.filter(f=>/\.(pgn|txt)$/i.test(f.name)),a=l.filter(f=>!/\.(pgn|txt)$/i.test(f.name));
   if(p.length)loadPgn((await Promise.all(p.map(f=>f.text()))).join("\n\n"));if(a.length)await importAudio(a)});
-new ResizeObserver(()=>{drawBg()}).observe(board);new ResizeObserver(()=>drawWave()).observe(wv);
+new ResizeObserver(()=>{drawBg();scopeWake()}).observe(board);new ResizeObserver(()=>drawWave()).observe(wv);
 
 (async()=>{
   $("bUndo").disabled=true;$("storeNote").textContent="Your sounds, slices and settings are kept in this browser.";
